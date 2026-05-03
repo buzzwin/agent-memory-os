@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home Inventory</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Home Inventory</h1>
+  <nav>
+    <button data-tab="capture" class="active">Scan</button>
+    <button data-tab="inventory">Inventory</button>
+  </nav>
+</header>
+
+<main>
+  <section id="capture" class="tab active">
+    <div class="capture-controls">
+      <label>Room
+        <input type="text" id="roomInput" list="roomList" placeholder="kitchen, garage, bedroom...">
+        <datalist id="roomList"></datalist>
+      </label>
+      <div class="camera-area">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas" hidden></canvas>
+        <img id="preview" alt="" hidden>
+      </div>
+      <div class="row">
+        <button id="startCam">Start camera</button>
+        <button id="snap" disabled>Take photo</button>
+        <button id="retake" hidden>Retake</button>
+        <label class="file-btn">
+          Upload file
+          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden>
+        </label>
+      </div>
+      <button id="scanBtn" disabled class="primary">Identify items</button>
+      <div id="scanStatus" class="status"></div>
+      <div id="scanResult"></div>
+    </div>
+  </section>
+
+  <section id="inventory" class="tab">
+    <div class="inv-controls">
+      <input type="search" id="searchInput" placeholder="Search items...">
+      <select id="roomFilter"><option value="">All rooms</option></select>
+      <button id="refreshBtn">Refresh</button>
+    </div>
+    <div id="itemGrid" class="grid"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <button id="modalClose" class="close">&times;</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

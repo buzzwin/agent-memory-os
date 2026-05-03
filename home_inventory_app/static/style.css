@@ -1,0 +1,197 @@
+:root {
+  --bg: #0f1115;
+  --panel: #181b22;
+  --border: #262a33;
+  --text: #e8eaed;
+  --muted: #9aa0a6;
+  --accent: #4f8cff;
+  --accent-hover: #3b76e6;
+  --danger: #e8554e;
+  --ok: #3ddc97;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+
+header h1 { margin: 0; font-size: 1.25rem; }
+
+nav { display: flex; gap: 0.5rem; margin-left: auto; }
+
+nav button {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+nav button.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+main { padding: 1rem 1.25rem; max-width: 980px; margin: 0 auto; }
+
+.tab { display: none; }
+.tab.active { display: block; }
+
+button, .file-btn {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+
+button:hover, .file-btn:hover { border-color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; width: 100%; padding: 0.85rem; font-weight: 600; }
+button.primary:hover { background: var(--accent-hover); }
+
+.row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+.capture-controls { display: flex; flex-direction: column; gap: 0.75rem; }
+
+.capture-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+input[type="text"], input[type="search"], select {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 0.6rem;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.camera-area {
+  background: #000;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#video, #preview { width: 100%; height: 100%; object-fit: cover; }
+
+.file-btn { display: inline-flex; align-items: center; }
+
+.status { font-size: 0.9rem; color: var(--muted); min-height: 1.2rem; }
+.status.error { color: var(--danger); }
+.status.ok { color: var(--ok); }
+
+.inv-controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.inv-controls input[type="search"] { flex: 1 1 200px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0.75rem;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+
+.card:hover { border-color: var(--accent); }
+
+.card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: #000;
+}
+
+.card-body { padding: 0.6rem; }
+.card-body h3 { margin: 0 0 0.25rem; font-size: 0.95rem; }
+.card-body .meta { font-size: 0.75rem; color: var(--muted); }
+
+.scan-result { margin-top: 0.5rem; }
+.scan-result h2 { font-size: 1rem; margin: 0.5rem 0; color: var(--muted); }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 100;
+}
+
+.modal-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.25rem;
+  position: relative;
+}
+
+.modal-card img { width: 100%; border-radius: 8px; }
+
+.close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-size: 1.5rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}
+
+.field { margin: 0.5rem 0; font-size: 0.95rem; }
+.field strong { color: var(--muted); margin-right: 0.5rem; font-weight: 500; }
+
+.delete-btn { background: var(--danger); border-color: var(--danger); color: #fff; margin-top: 1rem; }
