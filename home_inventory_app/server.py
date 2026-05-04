@@ -14,14 +14,15 @@ from agent_memory_sdk import MemoryManager, MemoryType
 from . import vision
 
 APP_DIR = Path(__file__).parent
-PHOTOS_DIR = APP_DIR / "photos"
 STATIC_DIR = APP_DIR / "static"
-DB_PATH = APP_DIR / "inventory.db"
+PHOTOS_DIR = Path(os.environ.get("PHOTOS_DIR") or APP_DIR / "photos")
+DB_PATH = Path(os.environ.get("INVENTORY_DB_PATH") or APP_DIR / "inventory.db")
 
 INVENTORY_TAG = "home_inventory"
 AGENT_ID = "home_inventory_app"
 
-PHOTOS_DIR.mkdir(exist_ok=True)
+PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="Home Inventory")
 memory = MemoryManager(store_type="sqlite", db_path=str(DB_PATH))
