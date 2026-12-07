@@ -53,6 +53,9 @@ jobs:
       run: |
         python -m pytest tests/test_memory.py -v --cov=agent_memory_sdk --cov-report=xml
 
+    - name: Run event journal tests
+      run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py -v
+
     - name: Run regression tests
       run: |
         python -m pytest tests/test_regression.py -v

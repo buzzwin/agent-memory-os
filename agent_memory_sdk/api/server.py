@@ -233,7 +233,7 @@ async def lifespan(app: FastAPI):
     memory_api = None
 
 
-def create_app(db_path: str = "agent_memory.db") -> FastAPI:
+def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) -> FastAPI:
     """Create and configure the FastAPI application"""
     app = FastAPI(
         title="Agent Memory OS API",
@@ -244,6 +244,11 @@ def create_app(db_path: str = "agent_memory.db") -> FastAPI:
     
     # Store db_path in app state for lifespan manager
     app.state.db_path = db_path
+
+    if event_authorization is not None:
+        from .events import create_event_router
+
+        app.include_router(create_event_router(event_authorization))
     
     # Add CORS middleware
     app.add_middleware(

@@ -8,7 +8,7 @@ LangChain chain and agent execution.
 from typing import Dict, List, Any, Optional, Union
 from datetime import datetime
 
-from langchain.callbacks.base import BaseCallbackHandler
+from langchain_core.callbacks.base import BaseCallbackHandler
 from langchain_core.outputs import LLMResult
 from langchain_core.agents import AgentAction, AgentFinish
 from langchain_core.messages import BaseMessage

@@ -8,11 +8,12 @@ with Agent Memory OS for persistent memory capabilities.
 from typing import Dict, List, Any, Optional, Union
 from datetime import datetime
 
-from langchain.agents import AgentExecutor
-from langchain.agents.agent import Agent
+try:
+    from langchain.agents.agent import Agent, AgentExecutor
+except ImportError:
+    from langchain_classic.agents.agent import Agent, AgentExecutor
 from langchain_core.agents import AgentAction, AgentFinish
 from langchain_core.tools import BaseTool
-from langchain.callbacks.manager import CallbackManager
 
 from ...memory import MemoryManager
 from ...models import MemoryType

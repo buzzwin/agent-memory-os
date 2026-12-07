@@ -8,9 +8,14 @@ during chain execution.
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 
-from langchain.chains.base import Chain
+try:
+    from langchain.chains.base import Chain
+except ModuleNotFoundError as error:
+    if error.name != "langchain.chains":
+        raise
+    from langchain_classic.chains.base import Chain
 from langchain_core.language_models import BaseLanguageModel
-from langchain.callbacks.manager import CallbackManagerForChainRun
+from langchain_core.callbacks.manager import CallbackManagerForChainRun
 from langchain_core.runnables import RunnableConfig
 
 from ...memory import MemoryManager

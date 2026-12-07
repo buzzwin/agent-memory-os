@@ -4,6 +4,9 @@ Agent Memory OS is an open-source memory layer for AI agents — providing persi
 
 # 🧠 Agent Memory OS
 
+- [What Agent Memory OS does](docs/FEATURES.md) — a plain-language guide to the repo’s features.
+- [What should an AI agent remember?](https://gunjanvi.medium.com/what-should-an-ai-agent-remember-40a4ad5b3318) — the Medium post on V2’s architecture and first benchmark.
+
 ## Overview
 
 Modern LLM agents are smart — but forgetful.
@@ -782,3 +785,31 @@ python -m pytest tests/ -v
 ## 📬 Stay in the Loop
 
 Want to contribute or test it early? Reach out or open an issue!
+
+## V2 event journal
+
+The opt-in `agent_memory_sdk.events` SDK records durable agent experiences
+and retrieves them with full-text, timeline, correlation, and causal queries.
+It uses a separate SQLite file and needs a Python SQLite build with FTS5.
+Event ingestion and search operate offline and make no model calls.
+
+From an environment with the SDK dependencies installed, run
+`python -m examples.event_journal_demo` for an offline example.
+For persistent deployment, provision an application-owned writable directory
+and supply a distinct journal path when constructing `SQLiteEventJournal`.
+Bind each handle to the authenticated tenant and agent in your application.
+Opening a fresh file applies the journal schema automatically. Existing users
+can introduce explicit new event capture alongside their memory store.
+
+See the [architecture](ARCHITECTURE.md), [journal contract](docs/specifications/event-journal.md),
+[security guidance](docs/security/event-journal.md), and [roadmap](ROADMAP.md).
+
+The [retrieval and projection guide](docs/specifications/retrieval-strategies.md)
+covers the opt-in semantic, event history, and hybrid SDK strategies, optional
+projection replay, and PostgreSQL journals.
+
+Run the three-strategy comparison with `python -m benchmarks.run`. See the
+[benchmark protocol and economics](docs/benchmarks/README.md).
+
+The [V2 endpoint guide](docs/specifications/event-endpoints.md) covers opt-in
+REST routes and MCP tools, including application-provided authorization.
