@@ -6,92 +6,53 @@ A comprehensive memory layer for AI agents providing persistent, semantic + epis
 that spans time, tools, and multi-agent systems.
 """
 
-import os
-import sys
-from setuptools import setup, find_packages
 from pathlib import Path
+from runpy import run_path
+from setuptools import find_packages, setup
 
-# Read the README file
-this_directory = Path(__file__).parent
-long_description = (this_directory / "README.md").read_text(encoding="utf-8")
+ROOT = Path(__file__).parent
+version = run_path(str(ROOT / "agent_memory_sdk" / "_version.py"))["__version__"]
+long_description = (ROOT / "README.md").read_text(encoding="utf-8")
 
-# Read requirements
-def read_requirements(filename):
-    """Read requirements from file"""
-    requirements = []
-    with open(filename, 'r', encoding='utf-8') as f:
-        for line in f:
-            line = line.strip()
-            if line and not line.startswith('#'):
-                requirements.append(line)
-    return requirements
-
-# Core dependencies
-install_requires = read_requirements('requirements.txt')
-
-# Optional dependencies for different integrations
+legacy = ["numpy>=1.21.0", "python-dotenv>=1.0.0"]
+postgresql = ["psycopg2-binary>=2.9.0"]
 extras_require = {
-    'langchain': [
-        'langchain>=0.1.0',
-        'langchain-community>=0.0.10',
-        'langchain-core>=0.1.0',
+    "journal": postgresql,
+    "legacy": legacy,
+    "langchain": legacy + [
+        "langchain>=0.1.0", "langchain-community>=0.0.10", "langchain-core>=0.1.0",
     ],
-    'langgraph': [
-        'langgraph>=0.0.20',
+    "langgraph": legacy + ["langgraph>=0.5.0"],
+    "pinecone": legacy + ["pinecone>=7.0.0"],
+    "postgresql": postgresql + legacy,
+    "api": legacy + [
+        "fastapi>=0.104.0", "uvicorn[standard]>=0.24.0", "httpx>=0.24.0",
+        "aiohttp>=3.8.0", "requests>=2.28.0",
     ],
-    'pinecone': [
-        'pinecone>=7.0.0',
-    ],
-    'postgresql': [
-        'psycopg2-binary>=2.9.0',
-    ],
-    'api': [
-        'fastapi>=0.100.0',
-        'uvicorn[standard]>=0.20.0',
-        'httpx>=0.24.0',
-    ],
-    'mcp': [
-        'mcp>=1.0.0',
-    ],
-    'dev': [
-        'pytest>=7.0.0',
-        'pytest-asyncio>=0.21.0',
-        'black>=23.0.0',
-        'flake8>=6.0.0',
-        'mypy>=1.0.0',
-    ],
-    'all': [
-        'langchain>=0.1.0',
-        'langchain-community>=0.0.10',
-        'langchain-core>=0.1.0',
-        'langgraph>=0.0.20',
-        'pinecone>=7.0.0',
-        'psycopg2-binary>=2.9.0',
-        'fastapi>=0.100.0',
-        'uvicorn[standard]>=0.20.0',
-        'httpx>=0.24.0',
-        'mcp>=1.0.0',
-    ]
+    "mcp": legacy + ["mcp>=1.0.0"],
 }
-
-# Development dependencies
-extras_require['dev'].extend(extras_require['all'])
+extras_require["all"] = sorted({dep for deps in extras_require.values() for dep in deps})
+extras_require["dev"] = extras_require["all"] + [
+    "pytest>=7.0.0", "pytest-asyncio>=0.21.0", "pytest-cov>=4.0.0",
+    "black>=23.0.0", "flake8>=6.0.0", "mypy>=1.0.0", "build>=1", "twine>=4",
+]
 
 setup(
-    name="agent-memory-os",
-    version="0.1.0",
+    name="agentic-memory-os",
+    version=version,
     author="Agent Memory OS Contributors",
     author_email="contributors@agent-memory-os.dev",
     description="A comprehensive memory layer for AI agents providing persistent, semantic + episodic memory",
     long_description=long_description,
     long_description_content_type="text/markdown",
-    url="https://github.com/your-org/agent-memory-os",
+    url="https://github.com/buzzwin/agent-memory-os",
     project_urls={
-        "Bug Tracker": "https://github.com/your-org/agent-memory-os/issues",
-        "Documentation": "https://github.com/your-org/agent-memory-os#readme",
-        "Source Code": "https://github.com/your-org/agent-memory-os",
+        "Bug Tracker": "https://github.com/buzzwin/agent-memory-os/issues",
+        "Documentation": "https://github.com/buzzwin/agent-memory-os#readme",
+        "Source Code": "https://github.com/buzzwin/agent-memory-os",
     },
-    packages=find_packages(),
+    packages=find_packages(include=("agent_memory_sdk", "agent_memory_sdk.*", "benchmarks")),
+    py_modules=["run_tests"],
     classifiers=[
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",
@@ -112,7 +73,7 @@ setup(
         "Framework :: LangGraph",
     ],
     python_requires=">=3.8",
-    install_requires=install_requires,
+    install_requires=["pydantic>=2.0.0"],
     extras_require=extras_require,
     include_package_data=True,
     package_data={

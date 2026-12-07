@@ -8,6 +8,7 @@ import uuid
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from contextlib import asynccontextmanager
+from pathlib import Path as FilePath
 
 # Load environment variables from .env file
 try:
@@ -260,7 +261,8 @@ def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) ->
     )
     
     # Mount static files
-    app.mount("/static", StaticFiles(directory="agent_memory_sdk/api/static"), name="static")
+    static_dir = FilePath(__file__).with_name("static")
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
     
     # Health check endpoint
     @app.get("/health", response_model=HealthResponse, tags=["System"])
@@ -385,7 +387,7 @@ def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) ->
     @app.get("/", tags=["Web UI"])
     async def web_ui():
         """Serve the web UI"""
-        return FileResponse("agent_memory_sdk/api/static/index.html")
+        return FileResponse(static_dir / "index.html")
     
     # List all memories (with pagination)
     @app.get("/memories", tags=["Memories"])

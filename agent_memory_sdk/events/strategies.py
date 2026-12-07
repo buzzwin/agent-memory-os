@@ -2,13 +2,15 @@
 
 from decimal import Decimal
 from time import perf_counter
-from typing import Callable, Dict, List, Literal, Optional, Protocol, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, Literal, Optional, Protocol, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
-from ..memory import MemoryManager
 from ..models import MemoryEntry, MemoryType
 from .models import EventPage, EventQuery, RecordedEvent
+
+if TYPE_CHECKING:
+    from ..memory import MemoryManager
 
 
 class RetrievalRequest(BaseModel):
@@ -59,7 +61,7 @@ class SemanticMemoryStrategy:
     """Adapt existing semantic retrieval. Use a manager dedicated to one tenant."""
 
     def __init__(
-        self, manager: MemoryManager, *, tenant_id: str, agent_id: str,
+        self, manager: "MemoryManager", *, tenant_id: str, agent_id: str,
         source_event_id: Optional[Callable[[MemoryEntry], Optional[str]]] = None,
     ):
         self._manager = manager

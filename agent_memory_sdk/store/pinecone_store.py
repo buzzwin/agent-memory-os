@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 import uuid
 
-import pinecone
 
 from ..models import MemoryEntry, MemoryType
 from ..utils.embedding_utils import generate_embedding
@@ -16,6 +15,8 @@ class PineconeStore(BaseStore):
     def __init__(self, api_key: str = None, environment: str = None,
                  index_name: str = "agent-memory-os", dimension: int = 1024,
                  metric: str = "cosine", **kwargs):
+        import pinecone
+
         self.api_key = api_key or os.getenv("PINECONE_API_KEY")
         self.environment = environment or os.getenv("PINECONE_ENVIRONMENT")
         self.index_name = index_name

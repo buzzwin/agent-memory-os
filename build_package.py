@@ -19,7 +19,7 @@ class PackageBuilder:
         self.project_root = Path(__file__).parent
         self.dist_dir = self.project_root / "dist"
         self.build_dir = self.project_root / "build"
-        self.egg_info_dir = self.project_root / "agent_memory_os.egg-info"
+        self.egg_info_dir = self.project_root / "agentic_memory_os.egg-info"
         
     def clean_build_dirs(self):
         """Clean build directories"""
@@ -219,7 +219,7 @@ class PackageBuilder:
         print("2. Upload to PyPI:")
         print("   python -m twine upload dist/*")
         print("3. Verify installation:")
-        print("   pip install agent-memory-os")
+        print("   pip install agentic-memory-os")
         
         return True
     

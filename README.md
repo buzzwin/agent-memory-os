@@ -559,7 +559,7 @@ Agent Memory OS provides a complete MCP server implementation that allows AI ass
 1. **Install the MCP server:**
 
 ```bash
-pip install agent-memory-os[mcp]
+pip install 'agentic-memory-os[mcp]'
 ```
 
 2. **Add to Claude Desktop configuration:**
@@ -787,6 +787,18 @@ python -m pytest tests/ -v
 Want to contribute or test it early? Reach out or open an issue!
 
 ## V2 event journal
+
+The distribution is named `agentic-memory-os`, and Python imports still use
+`agent_memory_sdk`. To install V2 directly from GitHub:
+
+```sh
+python -m pip install 'agentic-memory-os[journal] @ git+https://github.com/buzzwin/agent-memory-os.git'
+```
+
+`[journal]` adds the PostgreSQL driver to the base install, which requires
+Pydantic. For SQLite only, omit the extra. Use `[legacy]` for the existing
+`MemoryManager`, `[api]` or `[mcp]` for server integrations, or `[all]` for
+all runtime integrations. See the [PyPI release guide](PYPI_DISTRIBUTION.md).
 
 The opt-in `agent_memory_sdk.events` SDK records durable agent experiences
 and retrieves them with full-text, timeline, correlation, and causal queries.
