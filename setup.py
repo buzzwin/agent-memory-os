@@ -69,8 +69,6 @@ setup(
         "Topic :: Software Development :: Libraries :: Python Modules",
         "Topic :: Software Development :: Libraries :: Application Frameworks",
         "Framework :: FastAPI",
-        "Framework :: LangChain",
-        "Framework :: LangGraph",
     ],
     python_requires=">=3.8",
     install_requires=["pydantic>=2.0.0"],
