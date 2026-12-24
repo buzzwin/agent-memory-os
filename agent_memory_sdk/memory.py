@@ -7,7 +7,6 @@ Provides MemoryManager for managing episodic, semantic, and temporal memory acro
 import os
 from datetime import datetime
 from typing import Dict, List, Optional, Any
-import sqlite3
 
 # Load environment variables from .env file
 try:
@@ -230,10 +229,4 @@ class MemoryManager:
         Returns:
             True if successful, False otherwise
         """
-        try:
-            with sqlite3.connect(self._store.db_path) as conn:
-                cursor = conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
-                return cursor.rowcount > 0
-        except Exception as e:
-            print(f"Error deleting memory: {e}")
-            return False 
+        return self._store.delete_memory(memory_id)

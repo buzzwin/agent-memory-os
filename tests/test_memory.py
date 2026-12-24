@@ -6,9 +6,22 @@ import pytest
 import tempfile
 import os
 from datetime import datetime, timedelta
+from unittest.mock import Mock
 
 from agent_memory_sdk import MemoryManager, MemoryEntry, MemoryType
 from agent_memory_sdk.store import SQLiteStore
+
+
+@pytest.mark.parametrize("deleted", [True, False])
+def test_delete_memory_uses_the_configured_store(tmp_path, deleted):
+    """Deletion must work for stores that have no SQLite file."""
+    manager = MemoryManager(store_type="sqlite", db_path=str(tmp_path / "memory.db"))
+    store = Mock(spec=["delete_memory"])
+    store.delete_memory.return_value = deleted
+    manager._store = store
+
+    assert manager.delete_memory("memory-1") is deleted
+    store.delete_memory.assert_called_once_with("memory-1")
 
 
 class TestMemoryEntry:
