@@ -341,7 +341,7 @@ class PostgreSQLStore(BaseStore):
         return self.search_memories(limit=limit)
     
     def _row_to_memory(self, row: Dict[str, Any]) -> MemoryEntry:
-        """Convert database row to MemoryEntry"""
+        """Convert database row to MemoryEntry (psycopg2 has already decoded JSONB)"""
         try:
             return MemoryEntry(
                 id=row['id'],
@@ -350,10 +350,10 @@ class PostgreSQLStore(BaseStore):
                 agent_id=row['agent_id'],
                 session_id=row['session_id'],
                 timestamp=row['timestamp'],
-                metadata=json.loads(row['metadata']) if row['metadata'] else {},
-                embedding=json.loads(row['embedding']) if row['embedding'] else None,
+                metadata=row['metadata'] or {},
+                embedding=row['embedding'],
                 importance=float(row['importance']),
-                tags=json.loads(row['tags']) if row['tags'] else [],
+                tags=row['tags'] or [],
                 last_accessed=row['last_accessed']
             )
         except Exception as e:
