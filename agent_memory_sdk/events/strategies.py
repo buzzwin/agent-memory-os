@@ -2,7 +2,16 @@
 
 from decimal import Decimal
 from time import perf_counter
-from typing import TYPE_CHECKING, Callable, Dict, List, Literal, Optional, Protocol, Tuple
+from typing import (
+    TYPE_CHECKING,
+    Callable,
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Protocol,
+    Tuple,
+)
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
@@ -52,7 +61,9 @@ class MemoryStrategy(Protocol):
 
 def _event_item(event: RecordedEvent) -> RetrievalItem:
     return RetrievalItem(
-        kind="event", id=event.event_id, content=event.payload,
+        kind="event",
+        id=event.event_id,
+        content=event.payload,
         source_event_ids=[event.event_id],
     )
 
@@ -61,7 +72,11 @@ class SemanticMemoryStrategy:
     """Adapt existing semantic retrieval. Use a manager dedicated to one tenant."""
 
     def __init__(
-        self, manager: "MemoryManager", *, tenant_id: str, agent_id: str,
+        self,
+        manager: "MemoryManager",
+        *,
+        tenant_id: str,
+        agent_id: str,
         source_event_id: Optional[Callable[[MemoryEntry], Optional[str]]] = None,
     ):
         self._manager = manager
@@ -71,23 +86,34 @@ class SemanticMemoryStrategy:
     def search_memory(self, request: RetrievalRequest) -> RetrievalResult:
         started = perf_counter()
         candidates = self._manager.search_memory(
-            request.text, memory_type=MemoryType.SEMANTIC, limit=100,
+            request.text,
+            memory_type=MemoryType.SEMANTIC,
+            limit=100,
         )
         items = []
         for candidate in candidates:
             if candidate.agent_id != self.scope[1]:
                 continue
-            if request.session_id is not None and candidate.session_id != request.session_id:
+            if (
+                request.session_id is not None
+                and candidate.session_id != request.session_id
+            ):
                 continue
             source = self._source_event_id(candidate) if self._source_event_id else None
-            items.append(RetrievalItem(
-                kind="memory", id=candidate.id, content=candidate.content,
-                source_event_ids=[source] if source else [],
-            ))
+            items.append(
+                RetrievalItem(
+                    kind="memory",
+                    id=candidate.id,
+                    content=candidate.content,
+                    source_event_ids=[source] if source else [],
+                )
+            )
             if len(items) == request.limit:
                 break
         return RetrievalResult(
-            strategy="semantic", items=items, latency_seconds=perf_counter() - started,
+            strategy="semantic",
+            items=items,
+            latency_seconds=perf_counter() - started,
         )
 
 
@@ -97,11 +123,16 @@ class EventHistoryStrategy:
 
     def search_memory(self, request: RetrievalRequest) -> RetrievalResult:
         started = perf_counter()
-        page = self._journal.search_events(EventQuery(
-            text=request.text, session_id=request.session_id, limit=request.limit,
-        ))
+        page = self._journal.search_events(
+            EventQuery(
+                text=request.text,
+                session_id=request.session_id,
+                limit=request.limit,
+            )
+        )
         return RetrievalResult(
-            strategy="event_history", items=[_event_item(event) for event in page.events],
+            strategy="event_history",
+            items=[_event_item(event) for event in page.events],
             evidence={event.event_id: event for event in page.events},
             latency_seconds=perf_counter() - started,
         )
@@ -121,8 +152,8 @@ class HybridMemoryStrategy:
         started = perf_counter()
         semantic = self._semantic.search_memory(request)
         history = self._history.search_memory(request)
-        items = []
-        evidence = {}
+        items: List[RetrievalItem] = []
+        evidence: Dict[str, RecordedEvent] = {}
         for index in range(max(len(semantic.items), len(history.items))):
             for result in (semantic, history):
                 if len(items) == request.limit or index >= len(result.items):
@@ -130,15 +161,20 @@ class HybridMemoryStrategy:
                 item = result.items[index]
                 sources = {}
                 for source_id in item.source_event_ids:
-                    source = evidence.get(source_id) or self._journal.get_event(source_id)
+                    source = evidence.get(source_id) or self._journal.get_event(
+                        source_id
+                    )
                     if source is not None and (
-                        request.session_id is None or source.session_id == request.session_id
+                        request.session_id is None
+                        or source.session_id == request.session_id
                     ):
                         sources[source_id] = source
                 if len(sources) == len(item.source_event_ids):
                     evidence.update(sources)
                     items.append(item)
         return RetrievalResult(
-            strategy="hybrid", items=items, evidence=evidence,
+            strategy="hybrid",
+            items=items,
+            evidence=evidence,
             latency_seconds=perf_counter() - started,
         )

@@ -19,22 +19,37 @@ postgresql = ["psycopg2-binary>=2.9.0"]
 extras_require = {
     "journal": postgresql,
     "legacy": legacy,
-    "langchain": legacy + [
-        "langchain>=0.1.0", "langchain-community>=0.0.10", "langchain-core>=0.1.0",
+    "langchain": legacy
+    + [
+        "langchain>=0.1.0",
+        "langchain-community>=0.0.10",
+        "langchain-core>=0.1.0",
     ],
     "langgraph": legacy + ["langgraph>=0.5.0"],
     "pinecone": legacy + ["pinecone>=7.0.0"],
     "postgresql": postgresql + legacy,
-    "api": legacy + [
-        "fastapi>=0.104.0", "uvicorn[standard]>=0.24.0", "httpx>=0.24.0",
-        "aiohttp>=3.8.0", "requests>=2.28.0",
+    "api": legacy
+    + [
+        "fastapi>=0.104.0",
+        "uvicorn[standard]>=0.24.0",
+        "httpx>=0.24.0",
+        "aiohttp>=3.8.0",
+        "requests>=2.28.0",
     ],
     "mcp": legacy + ["mcp>=1.22.0"],
 }
-extras_require["all"] = sorted({dep for deps in extras_require.values() for dep in deps})
+extras_require["all"] = sorted(
+    {dep for deps in extras_require.values() for dep in deps}
+)
 extras_require["dev"] = extras_require["all"] + [
-    "pytest>=7.0.0", "pytest-asyncio>=0.21.0", "pytest-cov>=4.0.0",
-    "black>=23.0.0", "flake8>=6.0.0", "mypy>=1.0.0", "build>=1", "twine>=4",
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.0.0",
+    "black>=23.0.0",
+    "flake8>=6.0.0",
+    "mypy>=1.0.0",
+    "build>=1",
+    "twine>=4",
 ]
 
 setup(
@@ -51,7 +66,9 @@ setup(
         "Documentation": "https://github.com/buzzwin/agent-memory-os#readme",
         "Source Code": "https://github.com/buzzwin/agent-memory-os",
     },
-    packages=find_packages(include=("agent_memory_sdk", "agent_memory_sdk.*", "benchmarks")),
+    packages=find_packages(
+        include=("agent_memory_sdk", "agent_memory_sdk.*", "benchmarks")
+    ),
     py_modules=["run_tests"],
     classifiers=[
         "Development Status :: 4 - Beta",
@@ -103,4 +120,4 @@ setup(
     ],
     platforms=["any"],
     zip_safe=False,
-) 
+)

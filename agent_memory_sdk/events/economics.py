@@ -30,7 +30,11 @@ class CostRecord:
     def __post_init__(self):
         if not self.measurement_id or self.basis not in ("measured", "estimated"):
             raise ValueError("cost requires an ID and a measured or estimated basis")
-        if not isinstance(self.amount, Decimal) or not self.amount.is_finite() or self.amount < 0:
+        if (
+            not isinstance(self.amount, Decimal)
+            or not self.amount.is_finite()
+            or self.amount < 0
+        ):
             raise ValueError("cost must be a finite, nonnegative Decimal")
 
 
@@ -61,7 +65,9 @@ class CostLedger:
 
 
 class TaskTelemetry(Protocol):
-    def record_task(self, name: str, *, verified: bool, costs: Iterable[CostRecord]) -> None: ...
+    def record_task(
+        self, name: str, *, verified: bool, costs: Iterable[CostRecord]
+    ) -> None: ...
 
 
 class AgentMeterTelemetry:
@@ -70,7 +76,9 @@ class AgentMeterTelemetry:
     def __init__(self, meter):
         self._meter = meter
 
-    def record_task(self, name: str, *, verified: bool, costs: Iterable[CostRecord]) -> None:
+    def record_task(
+        self, name: str, *, verified: bool, costs: Iterable[CostRecord]
+    ) -> None:
         ledger = CostLedger()
         for cost in costs:
             ledger.record(cost)
@@ -78,11 +86,15 @@ class AgentMeterTelemetry:
             record_cost = getattr(task, "record_cost", None)
             for cost in ledger.records:
                 if record_cost is None:
-                    task.tool_call(f"memory.{cost.category.value}.{cost.basis}", cost=cost.amount)
+                    task.tool_call(
+                        f"memory.{cost.category.value}.{cost.basis}", cost=cost.amount
+                    )
                 else:
                     record_cost(
-                        f"memory.{cost.category.value}", cost=cost.amount,
-                        basis=cost.basis, measurement_id=cost.measurement_id,
+                        f"memory.{cost.category.value}",
+                        cost=cost.amount,
+                        basis=cost.basis,
+                        measurement_id=cost.measurement_id,
                     )
             if verified:
                 task.success()

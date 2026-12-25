@@ -18,9 +18,12 @@ class Scenario:
     def events(self):
         for number, answer in enumerate(self.answers, 1):
             yield EventDraft(
-                event_id=f"{self.name}-{number}", event_type="correction" if number > 1 else "observation",
-                timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(days=number),
-                stream_id=self.name, session_id=self.session or f"session-{number}",
+                event_id=f"{self.name}-{number}",
+                event_type="correction" if number > 1 else "observation",
+                timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc)
+                + timedelta(days=number),
+                stream_id=self.name,
+                session_id=self.session or f"session-{number}",
                 correlation_id=self.name,
                 causation_id=f"{self.name}-{number - 1}" if number > 1 else None,
                 source="synthetic benchmark",
@@ -38,5 +41,7 @@ SCENARIOS = (
     Scenario("multi_step", "exception approval", ("intake", "supervisor", "finance")),
     Scenario("agent_handoff", "handoff status", ("pending", "verified"), "handoff"),
     Scenario("architecture", "database decision", ("SQLite", "PostgreSQL")),
-    Scenario("overlooked_detail", "paint batch", ("BX91-872",), preserve_in_summary=False),
+    Scenario(
+        "overlooked_detail", "paint batch", ("BX91-872",), preserve_in_summary=False
+    ),
 )

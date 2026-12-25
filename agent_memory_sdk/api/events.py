@@ -5,9 +5,20 @@ from typing import Callable, List
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from ..events.endpoints import ContextRequest, EventEndpointAccess, MemorySearchRequest, RedactionRequest
+from ..events.endpoints import (
+    ContextRequest,
+    EventEndpointAccess,
+    MemorySearchRequest,
+    RedactionRequest,
+)
 from ..events.journal import EventConflict, QueryBudgetExceeded
-from ..events.models import EventDraft, EventPage, EventQuery, HistoricalContext, RecordedEvent
+from ..events.models import (
+    EventDraft,
+    EventPage,
+    EventQuery,
+    HistoricalContext,
+    RecordedEvent,
+)
 from ..events.projections import ProjectionProgress, SQLProjectionStore
 from ..events.strategies import EventHistoryStrategy, RetrievalResult
 
@@ -22,7 +33,9 @@ def _endpoint(handler):
         except PermissionError as exc:
             raise HTTPException(403, "operation is not authorized") from exc
         except QueryBudgetExceeded as exc:
-            raise HTTPException(503, "history query exceeded its execution budget") from exc
+            raise HTTPException(
+                503, "history query exceeded its execution budget"
+            ) from exc
         except ValueError as exc:
             raise HTTPException(422, "invalid operation arguments") from exc
 
@@ -61,8 +74,12 @@ def create_event_router(authorize: Callable) -> APIRouter:
 
     @router.post("/events/context", response_model=HistoricalContext)
     @_endpoint
-    def reconstruct_context(request: ContextRequest, access: EventEndpointAccess = scope):
-        return access.journal.reconstruct_context(request.query, max_bytes=request.max_bytes)
+    def reconstruct_context(
+        request: ContextRequest, access: EventEndpointAccess = scope
+    ):
+        return access.journal.reconstruct_context(
+            request.query, max_bytes=request.max_bytes
+        )
 
     @router.get("/events/{event_id}", response_model=RecordedEvent)
     @_endpoint
@@ -75,7 +92,8 @@ def create_event_router(authorize: Callable) -> APIRouter:
     @router.get("/events/{event_id}/causation", response_model=List[RecordedEvent])
     @_endpoint
     def trace_causation(
-        event_id: str = event_id_path, limit: int = Query(20, ge=1, le=100),
+        event_id: str = event_id_path,
+        limit: int = Query(20, ge=1, le=100),
         access: EventEndpointAccess = scope,
     ):
         return access.journal.trace_causation(event_id, limit=limit)
@@ -83,17 +101,25 @@ def create_event_router(authorize: Callable) -> APIRouter:
     @router.post("/events/{event_id}/redact")
     @_endpoint
     def redact_event(
-        request: RedactionRequest, event_id: str = event_id_path, access: EventEndpointAccess = scope,
+        request: RedactionRequest,
+        event_id: str = event_id_path,
+        access: EventEndpointAccess = scope,
     ):
         if access.redaction_actor is None:
             raise PermissionError()
-        return {"redacted": access.journal.redact_event(
-            event_id, actor=access.redaction_actor, reason=request.reason,
-        )}
+        return {
+            "redacted": access.journal.redact_event(
+                event_id,
+                actor=access.redaction_actor,
+                reason=request.reason,
+            )
+        }
 
     @router.post("/memory/search", response_model=RetrievalResult)
     @_endpoint
-    def search_memory(request: MemorySearchRequest, access: EventEndpointAccess = scope):
+    def search_memory(
+        request: MemorySearchRequest, access: EventEndpointAccess = scope
+    ):
         strategy = access.strategies.get(request.strategy)
         if strategy is None and request.strategy == "event_history":
             strategy = EventHistoryStrategy(access.journal)

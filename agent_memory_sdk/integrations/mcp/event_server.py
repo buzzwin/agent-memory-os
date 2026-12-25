@@ -12,7 +12,12 @@ except ModuleNotFoundError as error:
     from mcp.server.fastmcp import FastMCP as MCPServer
     from mcp.server.fastmcp.exceptions import ToolError
 
-from ...events.endpoints import ContextRequest, EventEndpointAccess, MemorySearchRequest, RedactionRequest
+from ...events.endpoints import (
+    ContextRequest,
+    EventEndpointAccess,
+    MemorySearchRequest,
+    RedactionRequest,
+)
 from ...events.journal import EventConflict, QueryBudgetExceeded
 from ...events.models import EventDraft, EventQuery
 from ...events.projections import SQLProjectionStore
@@ -63,7 +68,9 @@ def create_event_mcp_server(access: EventEndpointAccess) -> MCPServer:
     @tool
     def reconstruct_context(request: ContextRequest):
         """Return bounded, untrusted historical context."""
-        return access.journal.reconstruct_context(request.query, max_bytes=request.max_bytes)
+        return access.journal.reconstruct_context(
+            request.query, max_bytes=request.max_bytes
+        )
 
     @tool
     def search_memory(request: MemorySearchRequest):
@@ -76,6 +83,7 @@ def create_event_mcp_server(access: EventEndpointAccess) -> MCPServer:
         return strategy.search_memory(request)
 
     if access.may_append:
+
         @tool
         def append_event(event: EventDraft):
             """Record an externally observable event."""
@@ -86,15 +94,22 @@ def create_event_mcp_server(access: EventEndpointAccess) -> MCPServer:
             """Record a batch of externally observable events atomically."""
             return access.journal.append_events(events)
 
-    if access.redaction_actor is not None:
+    actor = access.redaction_actor
+    if actor is not None:
+
         @tool
         def redact_event(event_id: str, request: RedactionRequest):
             """Remove event content under the connection's authorized operator."""
-            return {"redacted": access.journal.redact_event(
-                event_id, actor=access.redaction_actor, reason=request.reason,
-            )}
+            return {
+                "redacted": access.journal.redact_event(
+                    event_id,
+                    actor=actor,
+                    reason=request.reason,
+                )
+            }
 
     if access.projectors:
+
         @tool
         def build_projection(name: str):
             """Run an incremental batch for a registered projector."""
@@ -112,18 +127,21 @@ def create_event_mcp_server(access: EventEndpointAccess) -> MCPServer:
             return SQLProjectionStore(access.journal).rebuild_projection(*projector)
 
     if access.compare is not None:
+
         @tool
         def compare_memory_strategies():
             """Run this connection's configured comparison."""
             return access.compare()
 
     if access.metrics is not None:
+
         @tool
         def get_memory_metrics():
             """Return this connection's configured metrics."""
             return access.metrics()
 
     if access.redaction_actor is not None and access.retention_policies:
+
         @tool
         def apply_retention_policy(name: str):
             """Apply a retention policy registered for this operator scope."""

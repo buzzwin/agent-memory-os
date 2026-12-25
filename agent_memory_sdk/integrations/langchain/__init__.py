@@ -9,9 +9,4 @@ from .memory_tool import MemoryTool
 from .memory_callback import MemoryCallbackHandler
 from .memory_agent import MemoryAwareAgent
 
-__all__ = [
-    "MemoryChain",
-    "MemoryTool", 
-    "MemoryCallbackHandler",
-    "MemoryAwareAgent"
-] 
+__all__ = ["MemoryChain", "MemoryTool", "MemoryCallbackHandler", "MemoryAwareAgent"]

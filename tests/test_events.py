@@ -4,18 +4,28 @@ import sqlite3
 
 import pytest
 
-from agent_memory_sdk.events import EventConflict, EventCursor, EventDraft, EventQuery, SQLiteEventJournal
+from agent_memory_sdk.events import (
+    EventConflict,
+    EventCursor,
+    EventDraft,
+    EventQuery,
+    SQLiteEventJournal,
+)
 from agent_memory_sdk.events.models import json_bytes
-
 
 STAMP = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 def draft(event_id, **fields):
     values = dict(
-        event_id=event_id, event_type="observation", timestamp=STAMP,
-        session_id="first", stream_id="project", source="test",
-        payload={"text": "Coffee on Tuesday"}, provenance={"reference": "ticket-1"},
+        event_id=event_id,
+        event_type="observation",
+        timestamp=STAMP,
+        session_id="first",
+        stream_id="project",
+        source="test",
+        payload={"text": "Coffee on Tuesday"},
+        provenance={"reference": "ticket-1"},
     )
     return EventDraft(**{**values, **fields})
 
@@ -31,7 +41,9 @@ def test_reopen_replay_and_batch_rollback(tmp_path):
     assert reopened.get_event("one") == original
     assert reopened.append_event(draft("one")) == original
     with pytest.raises(EventConflict):
-        reopened.append_events([draft("two"), draft("one", payload={"different": True})])
+        reopened.append_events(
+            [draft("two"), draft("one", payload={"different": True})]
+        )
     assert reopened.get_event("two") is None
     assert not reopened.search_events(EventQuery(text="different")).events
     assert reopened.append_event(draft("two")).sequence == 2
@@ -46,7 +58,11 @@ def test_reopen_replay_and_batch_rollback(tmp_path):
 def test_concurrent_ingestion_and_idempotency(tmp_path):
     store = journal(tmp_path / "events.sqlite")
     with ThreadPoolExecutor(max_workers=8) as executor:
-        records = list(executor.map(lambda index: store.append_event(draft(str(index % 12))), range(48)))
+        records = list(
+            executor.map(
+                lambda index: store.append_event(draft(str(index % 12))), range(48)
+            )
+        )
     assert sorted({event.sequence for event in records}) == list(range(1, 13))
     for index in range(12):
         assert all(records[offset] == records[index] for offset in range(index, 48, 12))
@@ -55,12 +71,26 @@ def test_concurrent_ingestion_and_idempotency(tmp_path):
 
 def test_chronological_pagination_and_investigation(tmp_path):
     store = journal(tmp_path / "events.sqlite")
-    store.append_events([
-        draft("decision", session_id="second", event_type="decision", causation_id="prior",
-              correlation_id="thread"),
-        draft("prior", timestamp="2026-01-01T00:30:00+01:00", correlation_id="thread"),
-        draft("result", session_id="second", causation_id="decision", correlation_id="thread"),
-    ])
+    store.append_events(
+        [
+            draft(
+                "decision",
+                session_id="second",
+                event_type="decision",
+                causation_id="prior",
+                correlation_id="thread",
+            ),
+            draft(
+                "prior", timestamp="2026-01-01T00:30:00+01:00", correlation_id="thread"
+            ),
+            draft(
+                "result",
+                session_id="second",
+                causation_id="decision",
+                correlation_id="thread",
+            ),
+        ]
+    )
     query = EventQuery(text="coffee tuesday", correlation_id="thread", limit=1)
     ids = []
     while True:
@@ -72,13 +102,25 @@ def test_chronological_pagination_and_investigation(tmp_path):
     assert ids == ["prior", "decision", "result"]
     assert [e.event_id for e in store.trace_causation("result")] == ids[::-1]
     assert store.get_timeline(EventQuery(end=STAMP)).events[0].event_id == "prior"
-    assert store.get_timeline(EventQuery(causation_id="decision")).events[0].event_id == "result"
-    assert store.search_events(EventQuery(session_id="second", event_type="decision")).events[0].event_id == "decision"
+    assert (
+        store.get_timeline(EventQuery(causation_id="decision")).events[0].event_id
+        == "result"
+    )
+    assert (
+        store.search_events(EventQuery(session_id="second", event_type="decision"))
+        .events[0]
+        .event_id
+        == "decision"
+    )
     assert not store.search_events(EventQuery(text='coffee" OR nonexistent*')).events
     decision = store.get_event("decision")
     pivot = EventCursor(timestamp=decision.timestamp, position=decision.position)
-    assert [event.event_id for event in store.get_timeline(EventQuery(before=pivot)).events] == ["prior"]
-    assert [event.event_id for event in store.get_timeline(EventQuery(after=pivot)).events] == ["result"]
+    assert [
+        event.event_id for event in store.get_timeline(EventQuery(before=pivot)).events
+    ] == ["prior"]
+    assert [
+        event.event_id for event in store.get_timeline(EventQuery(after=pivot)).events
+    ] == ["result"]
 
 
 def test_isolation_and_redaction(tmp_path):
@@ -103,12 +145,16 @@ def test_isolation_and_redaction(tmp_path):
         owner.append_event(draft("one"))
     assert owner.append_event(draft("two")).sequence == 2
     with sqlite3.connect(path) as connection:
-        assert connection.execute("SELECT actor, reason FROM journal_redactions").fetchall() == [
-            ("operator", "privacy request")
-        ]
         assert connection.execute(
-            "SELECT count(*) FROM journal_search WHERE journal_search MATCH ?", ("privileged",)
-        ).fetchone()[0] == 0
+            "SELECT actor, reason FROM journal_redactions"
+        ).fetchall() == [("operator", "privacy request")]
+        assert (
+            connection.execute(
+                "SELECT count(*) FROM journal_search WHERE journal_search MATCH ?",
+                ("privileged",),
+            ).fetchone()[0]
+            == 0
+        )
 
 
 def test_bounded_untrusted_context(tmp_path):
@@ -141,4 +187,6 @@ def test_refuses_legacy_database(tmp_path):
     with pytest.raises(ValueError, match="journal database"):
         journal(path)
     with sqlite3.connect(path) as connection:
-        assert connection.execute("SELECT name FROM sqlite_master").fetchall() == [("memories",)]
+        assert connection.execute("SELECT name FROM sqlite_master").fetchall() == [
+            ("memories",)
+        ]

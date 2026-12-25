@@ -25,7 +25,9 @@ class ProjectionDocument(BaseModel):
     kind: str = Field(min_length=1, max_length=128)
     content: Dict[str, JsonValue]
     valid_until: Optional[datetime] = None
-    supersedes_event_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
+    supersedes_event_id: Optional[str] = Field(
+        default=None, min_length=1, max_length=128
+    )
 
     @field_validator("valid_until")
     @classmethod
@@ -52,7 +54,11 @@ ProjectEvent = Callable[[RecordedEvent], Optional[ProjectionDocument]]
 
 class ProjectionStore(Protocol):
     def build_projection(
-        self, definition: ProjectionDefinition, project: ProjectEvent, *, batch_size: int = 100
+        self,
+        definition: ProjectionDefinition,
+        project: ProjectEvent,
+        *,
+        batch_size: int = 100
     ) -> ProjectionProgress: ...
 
     def rebuild_projection(
@@ -99,8 +105,10 @@ class SQLProjectionStore:
                 generated += progress.generated
                 if not progress.has_more:
                     return ProjectionProgress(
-                        checkpoint=progress.checkpoint, processed=processed,
-                        generated=generated, has_more=False,
+                        checkpoint=progress.checkpoint,
+                        processed=processed,
+                        generated=generated,
+                        has_more=False,
                     )
 
     def _checkpoint(self, connection, definition):
@@ -112,7 +120,9 @@ class SQLProjectionStore:
         if row is None:
             return 0
         if (row["algorithm"], row["model"]) != (definition.algorithm, definition.model):
-            raise ValueError("algorithm or model changed for an existing projection version")
+            raise ValueError(
+                "algorithm or model changed for an existing projection version"
+            )
         return row["position"]
 
     def _build(self, connection, definition, project, batch_size):
@@ -134,30 +144,44 @@ class SQLProjectionStore:
             document = project(self._journal._record(row))
             if document is None:
                 continue
-            document = ProjectionDocument.model_validate(document.model_dump(mode="python"))
+            document = ProjectionDocument.model_validate(
+                document.model_dump(mode="python")
+            )
             packed = json_bytes(document.model_dump(mode="json"))
             if len(packed) > 64 * 1024:
                 raise ValueError("projection document exceeds 64 KiB")
             connection.execute(
                 "INSERT INTO journal_projections VALUES (?, ?, ?, ?, ?)",
-                (row["row_id"], definition.name, definition.version, now, packed.decode("utf-8")),
+                (
+                    row["row_id"],
+                    definition.name,
+                    definition.version,
+                    now,
+                    packed.decode("utf-8"),
+                ),
             )
             generated += 1
         connection.execute(
             """INSERT INTO journal_projection_checkpoints VALUES (?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT (tenant_id, agent_id, name, version)
                DO UPDATE SET position = excluded.position""",
-            (*self._journal.scope, definition.name, definition.version,
-             definition.algorithm, definition.model, checkpoint),
+            (
+                *self._journal.scope,
+                definition.name,
+                definition.version,
+                definition.algorithm,
+                definition.model,
+                checkpoint,
+            ),
         )
         return ProjectionProgress(
-            checkpoint=checkpoint, processed=processed, generated=generated,
+            checkpoint=checkpoint,
+            processed=processed,
+            generated=generated,
             has_more=len(rows) > batch_size,
         )
 
-    def list_projections(
-        self, definition, *, after=0, limit=20
-    ):
+    def list_projections(self, definition, *, after=0, limit=20):
         if type(after) is not int or not 0 <= after <= 2**63 - 1:
             raise ValueError("invalid projection position")
         if type(limit) is not int or not 1 <= limit <= 100:
@@ -171,12 +195,20 @@ class SQLProjectionStore:
                    WHERE e.tenant_id = ? AND e.agent_id = ? AND e.position > ?
                    AND p.name = ? AND p.version = ?
                    ORDER BY e.position LIMIT ?""",
-                (*self._journal.scope, after, definition.name, definition.version, limit),
+                (
+                    *self._journal.scope,
+                    after,
+                    definition.name,
+                    definition.version,
+                    limit,
+                ),
             ).fetchall()
         return [
             ProjectedMemory(
-                **json.loads(row["document"]), definition=definition,
-                source_event_id=row["event_id"], source_position=row["position"],
+                **json.loads(row["document"]),
+                definition=definition,
+                source_event_id=row["event_id"],
+                source_position=row["position"],
                 generated_at=row["generated_at"],
             )
             for row in rows
