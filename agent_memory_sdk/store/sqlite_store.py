@@ -6,7 +6,7 @@ Provides persistent storage using SQLite database.
 
 import sqlite3
 import json
-import sqlite3
+import sys
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 from pathlib import Path
@@ -73,7 +73,7 @@ class SQLiteStore(BaseStore):
                 conn.execute("ALTER TABLE memories ADD COLUMN last_accessed TEXT")
                 
         except Exception as e:
-            print(f"Warning: Database migration failed: {e}")
+            print(f"Warning: Database migration failed: {e}", file=sys.stderr)
     
     def save_memory(self, memory: MemoryEntry) -> bool:
         """
@@ -106,7 +106,7 @@ class SQLiteStore(BaseStore):
                 ))
                 return True
         except Exception as e:
-            print(f"Error saving memory: {e}")
+            print(f"Error saving memory: {e}", file=sys.stderr)
             return False
     
     def get_memory(self, memory_id: str) -> Optional[MemoryEntry]:
@@ -132,7 +132,7 @@ class SQLiteStore(BaseStore):
                     return self._row_to_memory_entry(row)
                 return None
         except Exception as e:
-            print(f"Error retrieving memory: {e}")
+            print(f"Error retrieving memory: {e}", file=sys.stderr)
             return None
     
     def search_memories(self, query: str = None, memory_type: Optional[MemoryType] = None,
@@ -178,7 +178,7 @@ class SQLiteStore(BaseStore):
                 cursor = conn.execute(sql, params)
                 return [self._row_to_memory_entry(row) for row in cursor.fetchall()]
         except Exception as e:
-            print(f"Error searching memories: {e}")
+            print(f"Error searching memories: {e}", file=sys.stderr)
             return []
     
     def get_timeline(self, agent_id: Optional[str] = None,
@@ -220,7 +220,7 @@ class SQLiteStore(BaseStore):
                 cursor = conn.execute(sql, params)
                 return [self._row_to_memory_entry(row) for row in cursor.fetchall()]
         except Exception as e:
-            print(f"Error getting timeline: {e}")
+            print(f"Error getting timeline: {e}", file=sys.stderr)
             return []
     
     def _row_to_memory_entry(self, row) -> MemoryEntry:
@@ -267,7 +267,7 @@ class SQLiteStore(BaseStore):
                 cursor = conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
                 return cursor.rowcount > 0
         except Exception as e:
-            print(f"Error deleting memory: {e}")
+            print(f"Error deleting memory: {e}", file=sys.stderr)
             return False
     
     def get_all_memories(self, limit: int = 10000) -> List[MemoryEntry]:

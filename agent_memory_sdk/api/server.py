@@ -6,7 +6,7 @@ import os
 import time
 import uuid
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import date, datetime
 from contextlib import asynccontextmanager
 from pathlib import Path as FilePath
 
@@ -130,14 +130,8 @@ class MemoryAPI:
             agent_id=request.agent_id,
             limit=request.limit,
             min_importance=request.min_importance,
+            tags=request.tags,
         )
-        
-        # Filter by tags if specified
-        if request.tags:
-            memories = [
-                m for m in memories 
-                if m.tags and any(tag in m.tags for tag in request.tags)
-            ]
         
         # Convert to response format
         memory_responses = [self._memory_to_response(m) for m in memories]
@@ -172,38 +166,7 @@ class MemoryAPI:
     
     def get_memory_stats(self) -> Dict[str, Any]:
         """Get memory statistics"""
-        all_memories = self.memory_manager.get_all_memories()
-        
-        stats = {
-            "total_memories": len(all_memories),
-            "by_type": {},
-            "by_agent": {},
-            "importance_distribution": {
-                "low": 0,      # 0-3
-                "medium": 0,   # 4-7
-                "high": 0,     # 8-10
-            },
-        }
-        
-        for memory in all_memories:
-            # Count by type
-            type_name = memory.memory_type.value
-            stats["by_type"][type_name] = stats["by_type"].get(type_name, 0) + 1
-            
-            # Count by agent
-            agent_id = memory.agent_id or "unknown"
-            stats["by_agent"][agent_id] = stats["by_agent"].get(agent_id, 0) + 1
-            
-            # Count by importance (handle backward compatibility)
-            importance = getattr(memory, 'importance', 5.0)
-            if importance <= 3:
-                stats["importance_distribution"]["low"] += 1
-            elif importance <= 7:
-                stats["importance_distribution"]["medium"] += 1
-            else:
-                stats["importance_distribution"]["high"] += 1
-        
-        return stats
+        return self.memory_manager.get_memory_stats()
     
     def get_health_status(self) -> HealthResponse:
         """Get API health status"""
@@ -276,6 +239,49 @@ def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) ->
         """Create a new memory"""
         return memory_api.create_memory(request)
     
+    # Fixed paths must be registered before /memories/{memory_id}, which would match them.
+    # Quick search endpoint
+    @app.get("/memories/search", response_model=MemorySearchResponse, tags=["Search"])
+    async def quick_search(
+        q: str = Query(..., description="Search query"),
+        memory_type: Optional[MemoryType] = Query(None, description="Filter by memory type"),
+        agent_id: Optional[str] = Query(None, description="Filter by agent ID"),
+        limit: int = Query(10, ge=1, le=100, description="Maximum number of results"),
+        min_importance: Optional[float] = Query(None, ge=0.0, le=10.0, description="Minimum importance score"),
+    ):
+        """Quick search with query parameters"""
+        request = MemorySearchRequest(
+            query=q,
+            memory_type=memory_type,
+            agent_id=agent_id,
+            limit=limit,
+            min_importance=min_importance,
+        )
+        return memory_api.search_memories(request)
+    
+    # Timeline endpoint
+    @app.get("/memories/timeline", tags=["Visualization"])
+    async def get_timeline(
+        agent_id: Optional[str] = Query(None, description="Filter by agent ID"),
+        memory_type: Optional[MemoryType] = Query(None, description="Filter by memory type"),
+        start: Optional[date] = Query(None, description="First day to include (YYYY-MM-DD)"),
+        end: Optional[date] = Query(None, description="Last day to include (YYYY-MM-DD)"),
+        limit: int = Query(200, ge=1, le=1000, description="Maximum number of memories")
+    ):
+        """Get a chronological timeline of memories"""
+        memories = [
+            m for m in memory_api.memory_manager.get_all_memories()
+            if (not agent_id or m.agent_id == agent_id)
+            and (not memory_type or m.memory_type == memory_type)
+            and (not start or m.timestamp.date() >= start)
+            and (not end or m.timestamp.date() <= end)
+        ]
+        memories = sorted(memories, key=lambda m: m.timestamp)[:limit]
+        return {
+            "timeline": [memory_api._memory_to_response(m) for m in memories],
+            "total_count": len(memories)
+        }
+    
     @app.get("/memories/{memory_id}", response_model=MemoryResponse, tags=["Memories"])
     async def get_memory(memory_id: str = Path(..., description="Memory ID")):
         """Get a specific memory by ID"""
@@ -298,25 +304,6 @@ def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) ->
     @app.post("/memories/search", response_model=MemorySearchResponse, tags=["Search"])
     async def search_memories(request: MemorySearchRequest):
         """Search memories with semantic and filtering"""
-        return memory_api.search_memories(request)
-    
-    # Quick search endpoint
-    @app.get("/memories/search", response_model=MemorySearchResponse, tags=["Search"])
-    async def quick_search(
-        q: str = Query(..., description="Search query"),
-        memory_type: Optional[MemoryType] = Query(None, description="Filter by memory type"),
-        agent_id: Optional[str] = Query(None, description="Filter by agent ID"),
-        limit: int = Query(10, ge=1, le=100, description="Maximum number of results"),
-        min_importance: Optional[float] = Query(None, ge=0.0, le=10.0, description="Minimum importance score"),
-    ):
-        """Quick search with query parameters"""
-        request = MemorySearchRequest(
-            query=q,
-            memory_type=memory_type,
-            agent_id=agent_id,
-            limit=limit,
-            min_importance=min_importance,
-        )
         return memory_api.search_memories(request)
     
     # Agent-specific endpoints
@@ -346,42 +333,6 @@ def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) ->
     async def get_stats():
         """Get memory statistics"""
         return memory_api.get_memory_stats()
-    
-    # Timeline endpoint
-    @app.get("/memories/timeline", tags=["Visualization"])
-    async def get_timeline(
-        agent_id: str = Query(None, description="Filter by agent ID"),
-        memory_type: MemoryType = Query(None, description="Filter by memory type"),
-        start: str = Query(None, description="Start date (YYYY-MM-DD)"),
-        end: str = Query(None, description="End date (YYYY-MM-DD)"),
-        limit: int = Query(200, ge=1, le=1000, description="Maximum number of memories")
-    ):
-        """Get a chronological timeline of memories"""
-        memories = memory_api.memory_manager.get_all_memories()
-        # Filter by agent
-        if agent_id:
-            memories = [m for m in memories if m.agent_id == agent_id]
-        # Filter by type
-        if memory_type:
-            memories = [m for m in memories if m.memory_type == memory_type]
-        # Filter by date range
-        if start:
-            from datetime import datetime
-            start_dt = datetime.fromisoformat(start)
-            memories = [m for m in memories if m.created_at >= start_dt]
-        if end:
-            from datetime import datetime
-            end_dt = datetime.fromisoformat(end)
-            memories = [m for m in memories if m.created_at <= end_dt]
-        # Sort by created_at
-        memories = sorted(memories, key=lambda m: m.created_at)
-        # Limit
-        memories = memories[:limit]
-        # Convert to dicts
-        return {
-            "timeline": [memory_api._memory_to_response(m).dict() for m in memories],
-            "total_count": len(memories)
-        }
     
     # Web UI endpoint
     @app.get("/", tags=["Web UI"])
