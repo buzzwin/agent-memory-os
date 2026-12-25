@@ -9,4 +9,4 @@ from .pinecone_store import PineconeStore
 from .base_store import BaseStore
 from .store_factory import StoreFactory
 
-__all__ = ["SQLiteStore", "PineconeStore", "BaseStore", "StoreFactory"] 
+__all__ = ["SQLiteStore", "PineconeStore", "BaseStore", "StoreFactory"]

@@ -20,7 +20,9 @@ class LongMemEvalCase:
     def session_recall(self, retrieved_session_ids: Iterable[str]) -> Optional[float]:
         if not self.answer_session_ids:
             return None
-        return len(self.answer_session_ids.intersection(retrieved_session_ids)) / len(self.answer_session_ids)
+        return len(self.answer_session_ids.intersection(retrieved_session_ids)) / len(
+            self.answer_session_ids
+        )
 
 
 def _timestamp(value):
@@ -47,15 +49,29 @@ def iter_cases(path):
             previous = None
             for turn, message in enumerate(session):
                 event_id = f"{question_id}:{index}:{turn}"
-                events.append(EventDraft(
-                    event_id=event_id, event_type=types[message["role"]],
-                    timestamp=timestamp, session_id=session_id, stream_id=session_id,
-                    causation_id=previous, correlation_id=question_id,
-                    payload={"content": message["content"]}, source="LongMemEval V1",
-                    provenance={"question_id": question_id, "session_id": session_id, "turn": turn},
-                ))
+                events.append(
+                    EventDraft(
+                        event_id=event_id,
+                        event_type=types[message["role"]],
+                        timestamp=timestamp,
+                        session_id=session_id,
+                        stream_id=session_id,
+                        causation_id=previous,
+                        correlation_id=question_id,
+                        payload={"content": message["content"]},
+                        source="LongMemEval V1",
+                        provenance={
+                            "question_id": question_id,
+                            "session_id": session_id,
+                            "turn": turn,
+                        },
+                    )
+                )
                 previous = event_id
         yield LongMemEvalCase(
-            question_id=question_id, question=record["question"], answer=record["answer"],
-            events=tuple(events), answer_session_ids=frozenset(record["answer_session_ids"]),
+            question_id=question_id,
+            question=record["question"],
+            answer=record["answer"],
+            events=tuple(events),
+            answer_session_ids=frozenset(record["answer_session_ids"]),
         )

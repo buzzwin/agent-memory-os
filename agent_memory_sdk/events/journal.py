@@ -11,10 +11,15 @@ from typing import Any, ContextManager, Iterable, List, Optional, Tuple
 
 from .migrations import migrate
 from .models import (
-    EventCursor, EventDraft, EventPage, EventQuery, HistoricalContext,
-    RecordedEvent, json_bytes, time_key,
+    EventCursor,
+    EventDraft,
+    EventPage,
+    EventQuery,
+    HistoricalContext,
+    RecordedEvent,
+    json_bytes,
+    time_key,
 )
-
 
 MAX_EVENT_BYTES = 64 * 1024
 MAX_BATCH_SIZE = 100
@@ -91,10 +96,12 @@ class SQLJournal:
         ).fetchone()["next_value"]
         position = connection.execute(
             """SELECT coalesce(max(position), 0) + 1 AS next_value FROM journal_events
-               WHERE tenant_id = ? AND agent_id = ?""", self._scope,
+               WHERE tenant_id = ? AND agent_id = ?""",
+            self._scope,
         ).fetchone()["next_value"]
         row_id = self._insert_envelope(
-            connection, (*self._scope, event.event_id, event.stream_id, sequence, position),
+            connection,
+            (*self._scope, event.event_id, event.stream_id, sequence, position),
         )
         connection.execute(
             """INSERT INTO journal_content (
@@ -102,8 +109,16 @@ class SQLJournal:
                    correlation_id, causation_id, event_type, body
                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                row_id, position, *self._scope, time_key(event.timestamp), event.session_id,
-                event.stream_id, event.correlation_id, event.causation_id, event.event_type, body,
+                row_id,
+                position,
+                *self._scope,
+                time_key(event.timestamp),
+                event.session_id,
+                event.stream_id,
+                event.correlation_id,
+                event.causation_id,
+                event.event_type,
+                body,
             ),
         )
         connection.execute(
@@ -122,21 +137,34 @@ class SQLJournal:
 
     def _record(self, row):
         return RecordedEvent(
-            **json.loads(row["body"]), tenant_id=self._scope[0], agent_id=self._scope[1],
-            sequence=row["sequence"], position=row["position"],
+            **json.loads(row["body"]),
+            tenant_id=self._scope[0],
+            agent_id=self._scope[1],
+            sequence=row["sequence"],
+            position=row["position"],
         )
 
     def get_event(self, event_id: str) -> Optional[RecordedEvent]:
         with self._transaction() as connection:
             row = self._find(connection, event_id)
-            return self._record(row) if row is not None and row["body"] is not None else None
+            return (
+                self._record(row)
+                if row is not None and row["body"] is not None
+                else None
+            )
 
     def search_events(self, query: Optional[EventQuery] = None) -> EventPage:
         """Search literal terms and return a UTC-ordered page of scoped evidence."""
         query = query or EventQuery()
         clauses = ["c.tenant_id = ?", "c.agent_id = ?"]
         parameters: List[Any] = list(self._scope)
-        for field in ("session_id", "stream_id", "event_type", "correlation_id", "causation_id"):
+        for field in (
+            "session_id",
+            "stream_id",
+            "event_type",
+            "correlation_id",
+            "causation_id",
+        ):
             value = getattr(query, field)
             if value is not None:
                 clauses.append(f"c.{field} = ?")
@@ -170,10 +198,12 @@ class SQLJournal:
                     ORDER BY c.timestamp, c.position LIMIT ?""",
                 (*parameters, query.limit + 1),
             ).fetchall()
-        events = [self._record(row) for row in rows[:query.limit]]
+        events = [self._record(row) for row in rows[: query.limit]]
         cursor = None
         if len(rows) > query.limit:
-            cursor = EventCursor(timestamp=events[-1].timestamp, position=events[-1].position)
+            cursor = EventCursor(
+                timestamp=events[-1].timestamp, position=events[-1].position
+            )
         return EventPage(events=events, next_cursor=cursor)
 
     def get_timeline(self, query: Optional[EventQuery] = None) -> EventPage:
@@ -205,7 +235,9 @@ class SQLJournal:
         context = HistoricalContext(events=[], truncated=False)
         size = len(json_bytes(context.model_dump(mode="json")))
         if type(max_bytes) is not int or not size <= max_bytes <= 1024 * 1024:
-            raise ValueError("context budget must fit the envelope and be at most 1 MiB")
+            raise ValueError(
+                "context budget must fit the envelope and be at most 1 MiB"
+            )
         page = self.search_events(query)
         for event in page.events:
             item = event.model_dump(mode="json")
@@ -231,7 +263,9 @@ class SQLJournal:
                 "INSERT INTO journal_redactions VALUES (?, ?, ?, ?)",
                 (row["row_id"], actor, reason, time_key(datetime.now(timezone.utc))),
             )
-            connection.execute("DELETE FROM journal_content WHERE row_id = ?", (row["row_id"],))
+            connection.execute(
+                "DELETE FROM journal_content WHERE row_id = ?", (row["row_id"],)
+            )
             return True
 
 
@@ -260,12 +294,16 @@ class SQLiteEventJournal(SQLJournal):
                 connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
                 if not write:
                     deadline = monotonic() + 1
-                    connection.set_progress_handler(lambda: monotonic() >= deadline, 1000)
+                    connection.set_progress_handler(
+                        lambda: monotonic() >= deadline, 1000
+                    )
                 try:
                     yield connection
                 except sqlite3.OperationalError as error:
                     if not write and str(error) == "interrupted":
-                        raise QueryBudgetExceeded("history query exceeded its SQLite time budget") from error
+                        raise QueryBudgetExceeded(
+                            "history query exceeded its SQLite time budget"
+                        ) from error
                     raise
                 finally:
                     connection.set_progress_handler(None, 0)

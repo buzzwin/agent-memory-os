@@ -2,7 +2,6 @@
 
 import sqlite3
 
-
 APPLICATION_ID = 0x414D4F53
 SCHEMA_VERSION = 2
 
@@ -93,18 +92,24 @@ def migrate(connection):
     if application_id == 0 and version == 0:
         existing = connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
         if existing:
-            raise ValueError("expected an empty SQLite file or a supported journal database")
+            raise ValueError(
+                "expected an empty SQLite file or a supported journal database"
+            )
         try:
             for statement in INITIAL_SCHEMA:
                 connection.execute(statement)
         except sqlite3.OperationalError as error:
             if "no such module: fts5" in str(error):
-                raise RuntimeError("the journal requires SQLite compiled with FTS5") from error
+                raise RuntimeError(
+                    "the journal requires SQLite compiled with FTS5"
+                ) from error
             raise
         connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
         version = 1
     elif application_id != APPLICATION_ID or version != 1:
-        raise ValueError("expected an empty SQLite file or a supported journal database")
+        raise ValueError(
+            "expected an empty SQLite file or a supported journal database"
+        )
 
     if version == 1:
         for statement in PROJECTION_SCHEMA:

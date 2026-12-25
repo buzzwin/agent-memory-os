@@ -15,15 +15,34 @@ _CORE_EXPORTS = {
     "StoreFactory": ".store.store_factory",
 }
 _OPTIONAL_EXPORTS = {
-    "LANGCHAIN_AVAILABLE": (".integrations.langchain", (
-        "MemoryChain", "MemoryTool", "MemoryCallbackHandler", "MemoryAwareAgent",
-    )),
-    "LANGGRAPH_AVAILABLE": (".integrations.langgraph", (
-        "MemoryGraph", "MemoryState", "MemoryNode", "MemoryToolNode", "create_memory_tools",
-    )),
-    "API_AVAILABLE": (".api", (
-        "create_app", "MemoryAPI", "MemoryAPIClient", "AsyncMemoryAPIClient",
-    )),
+    "LANGCHAIN_AVAILABLE": (
+        ".integrations.langchain",
+        (
+            "MemoryChain",
+            "MemoryTool",
+            "MemoryCallbackHandler",
+            "MemoryAwareAgent",
+        ),
+    ),
+    "LANGGRAPH_AVAILABLE": (
+        ".integrations.langgraph",
+        (
+            "MemoryGraph",
+            "MemoryState",
+            "MemoryNode",
+            "MemoryToolNode",
+            "create_memory_tools",
+        ),
+    ),
+    "API_AVAILABLE": (
+        ".api",
+        (
+            "create_app",
+            "MemoryAPI",
+            "MemoryAPIClient",
+            "AsyncMemoryAPIClient",
+        ),
+    ),
 }
 __all__ = ["MemoryEntry", "MemoryType", *_CORE_EXPORTS]
 for _flag, (_, _names) in _OPTIONAL_EXPORTS.items():

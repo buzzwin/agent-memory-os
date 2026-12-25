@@ -36,7 +36,9 @@ class EventEndpointAccess:
     may_append: bool = False
     redaction_actor: Optional[str] = None
     strategies: Mapping[str, MemoryStrategy] = field(default_factory=dict)
-    projectors: Mapping[str, Tuple[ProjectionDefinition, ProjectEvent]] = field(default_factory=dict)
+    projectors: Mapping[str, Tuple[ProjectionDefinition, ProjectEvent]] = field(
+        default_factory=dict
+    )
     compare: Optional[Callable] = None
     metrics: Optional[Callable] = None
     retention_policies: Mapping[str, Callable] = field(default_factory=dict)

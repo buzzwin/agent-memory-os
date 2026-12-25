@@ -14,7 +14,8 @@ def _schema_sql():
         statement = statement.replace("INTEGER", "BIGINT")
         if statement.startswith("CREATE TABLE journal_events"):
             statement = statement.replace(
-                "row_id BIGINT PRIMARY KEY", "row_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
+                "row_id BIGINT PRIMARY KEY",
+                "row_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY",
             )
         yield statement
     yield """CREATE TABLE journal_search (
@@ -56,7 +57,9 @@ class PostgreSQLEventJournal(SQLJournal):
 
     _text_match = "journal_search.terms @@ plainto_tsquery('pg_catalog.simple', ?)"
 
-    def __init__(self, dsn: str, *, tenant_id: str, agent_id: str, may_redact: bool = False):
+    def __init__(
+        self, dsn: str, *, tenant_id: str, agent_id: str, may_redact: bool = False
+    ):
         import psycopg2
 
         self._driver = psycopg2
@@ -66,12 +69,10 @@ class PostgreSQLEventJournal(SQLJournal):
         with self._transaction(write=True, migrate=True) as connection:
             connection.execute("SELECT pg_advisory_xact_lock(1095585619)")
             connection.execute("CREATE SCHEMA IF NOT EXISTS agent_memory_journal")
-            connection.execute(
-                """CREATE TABLE IF NOT EXISTS journal_migration (
+            connection.execute("""CREATE TABLE IF NOT EXISTS journal_migration (
                        singleton BOOLEAN PRIMARY KEY CHECK (singleton),
                        version INTEGER NOT NULL
-                   )"""
-            )
+                   )""")
             row = connection.execute("SELECT version FROM journal_migration").fetchone()
             if row is None:
                 for statement in _schema_sql():
@@ -89,7 +90,9 @@ class PostgreSQLEventJournal(SQLJournal):
                 raw.set_session(isolation_level="REPEATABLE READ", readonly=True)
             with raw, raw.cursor(cursor_factory=RealDictCursor) as cursor:
                 connection = _Connection(cursor)
-                connection.execute("SET LOCAL search_path TO agent_memory_journal, pg_catalog")
+                connection.execute(
+                    "SET LOCAL search_path TO agent_memory_journal, pg_catalog"
+                )
                 connection.execute("SET LOCAL lock_timeout TO '5s'")
                 if write and not migrate:
                     connection.execute(
@@ -102,12 +105,15 @@ class PostgreSQLEventJournal(SQLJournal):
                     yield connection
                 except self._driver.errors.QueryCanceled as error:
                     if not write:
-                        raise QueryBudgetExceeded("history query exceeded its PostgreSQL time budget") from error
+                        raise QueryBudgetExceeded(
+                            "history query exceeded its PostgreSQL time budget"
+                        ) from error
                     raise
 
     def _insert_envelope(self, connection, parameters):
         return connection.execute(
-            self._insert_envelope_sql + " RETURNING row_id", parameters,
+            self._insert_envelope_sql + " RETURNING row_id",
+            parameters,
         ).fetchone()["row_id"]
 
     def _search_terms(self, terms):

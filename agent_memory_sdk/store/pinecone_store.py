@@ -12,9 +12,15 @@ from .base_store import BaseStore
 
 
 class PineconeStore(BaseStore):
-    def __init__(self, api_key: Optional[str] = None, environment: Optional[str] = None,
-                 index_name: str = "agent-memory-os", dimension: int = 1024,
-                 metric: str = "cosine", **kwargs):
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        environment: Optional[str] = None,
+        index_name: str = "agent-memory-os",
+        dimension: int = 1024,
+        metric: str = "cosine",
+        **kwargs
+    ):
         import pinecone
 
         self.api_key = api_key or os.getenv("PINECONE_API_KEY")
@@ -24,7 +30,9 @@ class PineconeStore(BaseStore):
         self.metric = metric
 
         if not self.api_key:
-            raise ValueError("Pinecone API key is required. Set PINECONE_API_KEY environment variable or pass api_key parameter.")
+            raise ValueError(
+                "Pinecone API key is required. Set PINECONE_API_KEY environment variable or pass api_key parameter."
+            )
 
         pinecone.init(api_key=self.api_key, environment=self.environment)
 
@@ -34,7 +42,7 @@ class PineconeStore(BaseStore):
                 name=self.index_name,
                 dimension=self.dimension,
                 metric=self.metric,
-                spec=pinecone.ServerlessSpec(cloud="aws", region="us-east-1")
+                spec=pinecone.ServerlessSpec(cloud="aws", region="us-east-1"),
             )
             while True:
                 status = pinecone.describe_index(self.index_name).status
@@ -49,9 +57,7 @@ class PineconeStore(BaseStore):
 
     def query(self, vector: List[float], top_k: int = 5, include_metadata: bool = True):
         return self.index.query(
-            vector=vector,
-            top_k=top_k,
-            include_metadata=include_metadata
+            vector=vector, top_k=top_k, include_metadata=include_metadata
         )
 
     def delete(self, ids: List[str]):

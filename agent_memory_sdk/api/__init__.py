@@ -20,7 +20,7 @@ __all__ = [
     "create_app",
     "MemoryAPI",
     "MemoryCreateRequest",
-    "MemoryUpdateRequest", 
+    "MemoryUpdateRequest",
     "MemoryResponse",
     "MemorySearchRequest",
     "MemorySearchResponse",
@@ -28,4 +28,4 @@ __all__ = [
     "AgentMemoryResponse",
     "MemoryAPIClient",
     "AsyncMemoryAPIClient",
-] 
+]

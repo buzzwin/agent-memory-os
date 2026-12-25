@@ -6,12 +6,22 @@ from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
-
 EventType = Literal[
-    "user_message", "agent_response", "observation", "tool_invocation",
-    "tool_result", "decision", "action", "error", "correction",
-    "verification", "outcome", "feedback", "memory_creation",
-    "memory_supersession", "custom",
+    "user_message",
+    "agent_response",
+    "observation",
+    "tool_invocation",
+    "tool_result",
+    "decision",
+    "action",
+    "error",
+    "correction",
+    "verification",
+    "outcome",
+    "feedback",
+    "memory_creation",
+    "memory_supersession",
+    "custom",
 ]
 
 
@@ -27,7 +37,10 @@ def time_key(value: datetime) -> str:
 
 def json_bytes(value) -> bytes:
     return json.dumps(
-        value, sort_keys=True, ensure_ascii=False, allow_nan=False,
+        value,
+        sort_keys=True,
+        ensure_ascii=False,
+        allow_nan=False,
         separators=(",", ":"),
     ).encode("utf-8")
 

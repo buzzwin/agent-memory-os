@@ -13,6 +13,7 @@ import uuid
 
 class MemoryType(Enum):
     """Types of memory supported by the system"""
+
     EPISODIC = "episodic"  # Specific events/interactions
     SEMANTIC = "semantic"  # Facts/knowledge
     TEMPORAL = "temporal"  # Time-based events
@@ -21,6 +22,7 @@ class MemoryType(Enum):
 @dataclass
 class MemoryEntry:
     """Represents a single memory entry"""
+
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     content: str = ""
     memory_type: MemoryType = MemoryType.EPISODIC
@@ -32,7 +34,7 @@ class MemoryEntry:
     importance: float = 5.0  # Default importance score (0-10)
     tags: List[str] = field(default_factory=list)  # List of tags
     last_accessed: Optional[datetime] = None  # Last access timestamp
-    
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert memory entry to dictionary"""
         return {
@@ -46,9 +48,11 @@ class MemoryEntry:
             "embedding": self.embedding,
             "importance": self.importance,
             "tags": self.tags,
-            "last_accessed": self.last_accessed.isoformat() if self.last_accessed else None
+            "last_accessed": (
+                self.last_accessed.isoformat() if self.last_accessed else None
+            ),
         }
-    
+
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "MemoryEntry":
         """Create memory entry from dictionary"""
@@ -63,5 +67,9 @@ class MemoryEntry:
             embedding=data.get("embedding"),
             importance=data.get("importance", 5.0),
             tags=data.get("tags", []),
-            last_accessed=datetime.fromisoformat(data["last_accessed"]) if data.get("last_accessed") else None
-        ) 
+            last_accessed=(
+                datetime.fromisoformat(data["last_accessed"])
+                if data.get("last_accessed")
+                else None
+            ),
+        )
