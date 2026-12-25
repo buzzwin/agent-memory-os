@@ -86,12 +86,13 @@ def create_event_mcp_server(access: EventEndpointAccess) -> MCPServer:
             """Record a batch of externally observable events atomically."""
             return access.journal.append_events(events)
 
-    if access.redaction_actor is not None:
+    actor = access.redaction_actor
+    if actor is not None:
         @tool
         def redact_event(event_id: str, request: RedactionRequest):
             """Remove event content under the connection's authorized operator."""
             return {"redacted": access.journal.redact_event(
-                event_id, actor=access.redaction_actor, reason=request.reason,
+                event_id, actor=actor, reason=request.reason,
             )}
 
     if access.projectors:

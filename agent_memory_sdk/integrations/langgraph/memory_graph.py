@@ -68,8 +68,8 @@ class MemoryGraph:
         )
         
         # Initialize graph
-        self.graph = None
-        self.compiled_graph = None
+        self.graph: Any = None
+        self.compiled_graph: Any = None
     
     def create_graph(self, state_fields: Optional[Dict[str, Any]] = None) -> StateGraph:
         """

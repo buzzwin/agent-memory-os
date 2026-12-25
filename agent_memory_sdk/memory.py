@@ -194,7 +194,7 @@ class MemoryManager:
         memories = self._store.search_memories(
             memory_type=memory_type, agent_id=agent_id, limit=10000
         )
-        stats = {
+        stats: Dict[str, Any] = {
             "total_memories": len(memories),
             "by_type": {},
             "by_agent": {},

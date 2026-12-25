@@ -96,7 +96,7 @@ class MemoryAPI:
             raise HTTPException(status_code=404, detail="Memory not found")
         
         # Update fields
-        update_data = {}
+        update_data: Dict[str, Any] = {}
         if request.content is not None:
             update_data["content"] = request.content
         if request.memory_type is not None:
@@ -110,6 +110,8 @@ class MemoryAPI:
         
         # Update memory
         updated_memory = self.memory_manager.update_memory(memory_id, **update_data)
+        if updated_memory is None:
+            raise HTTPException(status_code=500, detail="Memory could not be updated")
         return self._memory_to_response(updated_memory)
     
     def delete_memory(self, memory_id: str) -> Dict[str, str]:
@@ -128,7 +130,7 @@ class MemoryAPI:
             query=request.query,
             memory_type=request.memory_type,
             agent_id=request.agent_id,
-            limit=request.limit,
+            limit=request.limit or 10,
             min_importance=request.min_importance,
             tags=request.tags,
         )
@@ -182,7 +184,7 @@ class MemoryAPI:
 
 
 # Global API instance
-memory_api: Optional[MemoryAPI] = None
+memory_api: Any = None  # a MemoryAPI while the application is running
 
 
 @asynccontextmanager
@@ -289,8 +291,8 @@ def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) ->
     
     @app.put("/memories/{memory_id}", response_model=MemoryResponse, tags=["Memories"])
     async def update_memory(
+        request: MemoryUpdateRequest,
         memory_id: str = Path(..., description="Memory ID"),
-        request: MemoryUpdateRequest = None,
     ):
         """Update an existing memory"""
         return memory_api.update_memory(memory_id, request)
@@ -317,8 +319,8 @@ def create_app(db_path: str = "agent_memory.db", *, event_authorization=None) ->
     
     @app.post("/agents/{agent_id}/memories", response_model=MemoryResponse, tags=["Agents"])
     async def create_agent_memory(
+        request: MemoryCreateRequest,
         agent_id: str = Path(..., description="Agent ID"),
-        request: MemoryCreateRequest = None,
     ):
         """Create a new memory for a specific agent"""
         if request.agent_id and request.agent_id != agent_id:

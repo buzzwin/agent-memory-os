@@ -121,8 +121,8 @@ class HybridMemoryStrategy:
         started = perf_counter()
         semantic = self._semantic.search_memory(request)
         history = self._history.search_memory(request)
-        items = []
-        evidence = {}
+        items: List[RetrievalItem] = []
+        evidence: Dict[str, RecordedEvent] = {}
         for index in range(max(len(semantic.items), len(history.items))):
             for result in (semantic, history):
                 if len(items) == request.limit or index >= len(result.items):

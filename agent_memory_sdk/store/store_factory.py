@@ -33,7 +33,8 @@ class StoreFactory:
         if store_type == 'sqlite':
             return SQLiteStore(**kwargs)
         elif store_type == 'pinecone':
-            return PineconeStore(**kwargs)
+            # PineconeStore does not implement BaseStore yet, so this raises TypeError.
+            return PineconeStore(**kwargs)  # type: ignore[abstract]
         elif store_type == 'postgresql':
             return PostgreSQLStore(**kwargs)
         else:

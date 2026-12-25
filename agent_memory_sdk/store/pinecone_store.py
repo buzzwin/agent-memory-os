@@ -12,7 +12,7 @@ from .base_store import BaseStore
 
 
 class PineconeStore(BaseStore):
-    def __init__(self, api_key: str = None, environment: str = None,
+    def __init__(self, api_key: Optional[str] = None, environment: Optional[str] = None,
                  index_name: str = "agent-memory-os", dimension: int = 1024,
                  metric: str = "cosine", **kwargs):
         import pinecone

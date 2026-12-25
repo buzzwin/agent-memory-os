@@ -135,7 +135,7 @@ class SQLiteStore(BaseStore):
             print(f"Error retrieving memory: {e}", file=sys.stderr)
             return None
     
-    def search_memories(self, query: str = None, memory_type: Optional[MemoryType] = None,
+    def search_memories(self, query: Optional[str] = None, memory_type: Optional[MemoryType] = None,
                        agent_id: Optional[str] = None, session_id: Optional[str] = None,
                        limit: int = 50) -> List[MemoryEntry]:
         """
@@ -154,7 +154,7 @@ class SQLiteStore(BaseStore):
         try:
             with sqlite3.connect(self.db_path) as conn:
                 sql = "SELECT id, content, memory_type, agent_id, session_id, timestamp, metadata, embedding, importance, tags, last_accessed FROM memories WHERE 1=1"
-                params = []
+                params: List[Any] = []
                 
                 if query:
                     sql += " AND content LIKE ?"
@@ -200,7 +200,7 @@ class SQLiteStore(BaseStore):
         try:
             with sqlite3.connect(self.db_path) as conn:
                 sql = "SELECT id, content, memory_type, agent_id, session_id, timestamp, metadata, embedding, importance, tags, last_accessed FROM memories WHERE 1=1"
-                params = []
+                params: List[Any] = []
                 
                 if agent_id:
                     sql += " AND agent_id = ?"

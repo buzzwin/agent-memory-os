@@ -7,7 +7,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from itertools import islice
 from time import monotonic
-from typing import Iterable, List, Optional
+from typing import Any, ContextManager, Iterable, List, Optional, Tuple
 
 from .migrations import migrate
 from .models import (
@@ -37,7 +37,12 @@ def _identifier(value: str) -> str:
 class SQLJournal:
     """Shared structured queries and persistence for relational journals."""
 
+    _scope: Tuple[str, str]
+    _may_redact: bool
     _text_match = "journal_search MATCH ?"
+
+    def _transaction(self, *, write: bool = False) -> ContextManager[Any]:
+        raise NotImplementedError
 
     def _search_terms(self, terms):
         return " AND ".join(f'"{term}"' for term in terms)
@@ -59,7 +64,7 @@ class SQLJournal:
 
     def append_events(self, events: Iterable[EventDraft]) -> List[RecordedEvent]:
         """Append up to 100 events atomically, preserving caller order."""
-        pending = []
+        pending: List[Tuple[EventDraft, str]] = []
         for draft in islice(events, MAX_BATCH_SIZE + 1):
             if len(pending) == MAX_BATCH_SIZE:
                 raise ValueError("event batch exceeds 100 events")
@@ -130,7 +135,7 @@ class SQLJournal:
         """Search literal terms and return a UTC-ordered page of scoped evidence."""
         query = query or EventQuery()
         clauses = ["c.tenant_id = ?", "c.agent_id = ?"]
-        parameters = list(self._scope)
+        parameters: List[Any] = list(self._scope)
         for field in ("session_id", "stream_id", "event_type", "correlation_id", "causation_id"):
             value = getattr(query, field)
             if value is not None:
@@ -180,7 +185,7 @@ class SQLJournal:
         """Follow scoped causal ancestors, starting with the requested event."""
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("causation limit must be between 1 and 100")
-        chain = []
+        chain: List[RecordedEvent] = []
         seen = set()
         with self._transaction() as connection:
             while event_id is not None and event_id not in seen and len(chain) < limit:

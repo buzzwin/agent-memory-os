@@ -27,7 +27,7 @@ from .base_store import BaseStore
 class PostgreSQLStore(BaseStore):
     """PostgreSQL-based storage backend for memory entries"""
     
-    def __init__(self, connection_string: str = None, **kwargs):
+    def __init__(self, connection_string: Optional[str] = None, **kwargs):
         """
         Initialize PostgreSQL store
         
@@ -173,7 +173,7 @@ class PostgreSQLStore(BaseStore):
             print(f"Error retrieving memory from PostgreSQL: {e}", file=sys.stderr)
             return None
     
-    def search_memories(self, query: str = None, memory_type: Optional[MemoryType] = None,
+    def search_memories(self, query: Optional[str] = None, memory_type: Optional[MemoryType] = None,
                        agent_id: Optional[str] = None, session_id: Optional[str] = None,
                        limit: int = 50) -> List[MemoryEntry]:
         """
@@ -192,7 +192,7 @@ class PostgreSQLStore(BaseStore):
         try:
             # Build WHERE clause
             conditions = []
-            params = []
+            params: List[Any] = []
             
             if query:
                 conditions.append("to_tsvector('english', content) @@ plainto_tsquery('english', %s)")
@@ -267,7 +267,7 @@ class PostgreSQLStore(BaseStore):
         """
         try:
             conditions = []
-            params = []
+            params: List[Any] = []
             
             if agent_id:
                 conditions.append("agent_id = %s")
@@ -341,7 +341,7 @@ class PostgreSQLStore(BaseStore):
         """
         return self.search_memories(limit=limit)
     
-    def _row_to_memory(self, row: Dict[str, Any]) -> MemoryEntry:
+    def _row_to_memory(self, row: Dict[str, Any]) -> Optional[MemoryEntry]:
         """Convert database row to MemoryEntry (psycopg2 has already decoded JSONB)"""
         try:
             return MemoryEntry(

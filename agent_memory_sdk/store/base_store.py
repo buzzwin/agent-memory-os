@@ -41,7 +41,7 @@ class BaseStore(ABC):
         pass
     
     @abstractmethod
-    def search_memories(self, query: str = None, memory_type: Optional[MemoryType] = None,
+    def search_memories(self, query: Optional[str] = None, memory_type: Optional[MemoryType] = None,
                        agent_id: Optional[str] = None, session_id: Optional[str] = None,
                        limit: int = 50) -> List[MemoryEntry]:
         """
