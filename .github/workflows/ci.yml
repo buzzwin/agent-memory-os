@@ -12,18 +12,24 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: [3.8, 3.9, 3.10, 3.11, 3.12]
-        include:
-          - python-version: 3.8
-            python-version-short: "3.8"
-          - python-version: 3.9
-            python-version-short: "3.9"
-          - python-version: 3.10
-            python-version-short: "3.10"
-          - python-version: 3.11
-            python-version-short: "3.11"
-          - python-version: 3.12
-            python-version-short: "3.12"
+        python-version: ["3.10", "3.11", "3.12"]
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agent_memory_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_EVENT_JOURNAL_POSTGRES_DSN: postgresql://postgres:postgres@localhost:5432/agent_memory_test
 
     steps:
     - uses: actions/checkout@v4
@@ -53,6 +59,9 @@ jobs:
 
     - name: Run event journal tests
       run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py -v
+
+    - name: Run PostgreSQL store tests
+      run: python -m pytest tests/test_postgresql_store.py -v
 
     - name: Run regression tests
       run: |
