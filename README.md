@@ -136,7 +136,7 @@ This results in fragile systems and poor user experience.
 - ✅ **Memory resources**: individual memories and summary overview
 - ✅ **Multiple storage backends**: SQLite, Pinecone, and PostgreSQL support
 - ✅ **CLI interface**: `agent-memory-mcp` command with full configuration options
-- ✅ **stdio and HTTP modes**: Flexible deployment for different MCP clients
+- ✅ **stdio mode**: Works with Claude Desktop and other local MCP clients
 - ✅ **Configuration files**: Ready-to-use configs for Claude Desktop
 - ✅ **Comprehensive demo** (`examples/mcp_server_demo.py`)
 

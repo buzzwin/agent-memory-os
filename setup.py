@@ -29,7 +29,7 @@ extras_require = {
         "fastapi>=0.104.0", "uvicorn[standard]>=0.24.0", "httpx>=0.24.0",
         "aiohttp>=3.8.0", "requests>=2.28.0",
     ],
-    "mcp": legacy + ["mcp>=1.0.0"],
+    "mcp": legacy + ["mcp>=1.22.0"],
 }
 extras_require["all"] = sorted({dep for deps in extras_require.values() for dep in deps})
 extras_require["dev"] = extras_require["all"] + [

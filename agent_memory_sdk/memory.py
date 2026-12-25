@@ -5,6 +5,7 @@ Provides MemoryManager for managing episodic, semantic, and temporal memory acro
 """
 
 import os
+import sys
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 
@@ -76,15 +77,17 @@ class MemoryManager:
         try:
             memory.embedding = generate_embedding(content)
         except Exception as e:
-            print(f"Warning: Could not generate embedding: {e}")
+            print(f"Warning: Could not generate embedding: {e}", file=sys.stderr)
         # Store in backend
         success = self._store.save_memory(memory)
         if not success:
-            print(f"Warning: Could not save memory to store: {memory.id}")
+            print(f"Warning: Could not save memory to store: {memory.id}", file=sys.stderr)
         return memory
     
     def search_memory(self, query: str, memory_type: Optional[MemoryType] = None,
-                     limit: int = 10) -> List[MemoryEntry]:
+                     limit: int = 10, agent_id: Optional[str] = None,
+                     min_importance: Optional[float] = None,
+                     tags: Optional[List[str]] = None) -> List[MemoryEntry]:
         """
         Search for memories by semantic similarity
         
@@ -92,15 +95,27 @@ class MemoryManager:
             query: Search query
             memory_type: Filter by memory type
             limit: Maximum number of results
+            agent_id: Filter by agent ID
+            min_importance: Keep memories with at least this importance
+            tags: Keep memories with at least one of these tags
             
         Returns:
             List of relevant MemoryEntry objects
         """
-        return self._store.search_memories(
+        # Stores cannot filter on importance or tags, so apply the limit after
+        # filtering here. Otherwise matches beyond the first page are lost.
+        filtered = min_importance is not None or bool(tags)
+        memories = self._store.search_memories(
             query=query,
             memory_type=memory_type,
-            limit=limit
+            agent_id=agent_id,
+            limit=10000 if filtered else limit
         )
+        if min_importance is not None:
+            memories = [m for m in memories if m.importance >= min_importance]
+        if tags:
+            memories = [m for m in memories if set(tags) & set(m.tags)]
+        return memories[:limit]
     
     def get_episodic_memories(self, agent_id: Optional[str] = None,
                              session_id: Optional[str] = None,
@@ -167,6 +182,33 @@ class MemoryManager:
         """
         return self._store.search_memories(limit=10000)  # Large limit to get all
     
+    def get_memory_stats(self, memory_type: Optional[MemoryType] = None,
+                         agent_id: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Count stored memories by type, agent, and importance
+        
+        Args:
+            memory_type: Only count this memory type
+            agent_id: Only count this agent's memories
+        """
+        memories = self._store.search_memories(
+            memory_type=memory_type, agent_id=agent_id, limit=10000
+        )
+        stats = {
+            "total_memories": len(memories),
+            "by_type": {},
+            "by_agent": {},
+            "importance_distribution": {"low": 0, "medium": 0, "high": 0},
+        }
+        for memory in memories:
+            type_name = memory.memory_type.value
+            stats["by_type"][type_name] = stats["by_type"].get(type_name, 0) + 1
+            agent = memory.agent_id or "unknown"
+            stats["by_agent"][agent] = stats["by_agent"].get(agent, 0) + 1
+            level = "low" if memory.importance <= 3 else "medium" if memory.importance <= 7 else "high"
+            stats["importance_distribution"][level] += 1
+        return stats
+    
     def get_memories_by_agent(self, agent_id: str, limit: int = 50) -> List[MemoryEntry]:
         """
         Get all memories for a specific agent
@@ -213,7 +255,7 @@ class MemoryManager:
             try:
                 memory.embedding = generate_embedding(memory.content)
             except Exception as e:
-                print(f"Warning: Could not regenerate embedding: {e}")
+                print(f"Warning: Could not regenerate embedding: {e}", file=sys.stderr)
         
         # Save updated memory
         success = self._store.save_memory(memory)

@@ -6,6 +6,7 @@ Provides persistent storage using PostgreSQL database with full CRUD operations.
 
 import json
 import os
+import sys
 from datetime import datetime
 from typing import List, Optional, Dict, Any
 import uuid
@@ -16,7 +17,7 @@ try:
     POSTGRESQL_AVAILABLE = True
 except ImportError:
     POSTGRESQL_AVAILABLE = False
-    print("Warning: PostgreSQL not installed. Install with: pip install psycopg2-binary")
+    print("Warning: PostgreSQL not installed. Install with: pip install psycopg2-binary", file=sys.stderr)
 
 from ..models import MemoryEntry, MemoryType
 from ..utils.embedding_utils import generate_embedding
@@ -142,7 +143,7 @@ class PostgreSQLStore(BaseStore):
                     conn.commit()
             return True
         except Exception as e:
-            print(f"Error saving memory to PostgreSQL: {e}")
+            print(f"Error saving memory to PostgreSQL: {e}", file=sys.stderr)
             return False
     
     def get_memory(self, memory_id: str) -> Optional[MemoryEntry]:
@@ -169,7 +170,7 @@ class PostgreSQLStore(BaseStore):
                         return self._row_to_memory(row)
             return None
         except Exception as e:
-            print(f"Error retrieving memory from PostgreSQL: {e}")
+            print(f"Error retrieving memory from PostgreSQL: {e}", file=sys.stderr)
             return None
     
     def search_memories(self, query: str = None, memory_type: Optional[MemoryType] = None,
@@ -245,7 +246,7 @@ class PostgreSQLStore(BaseStore):
                     
                     return memories
         except Exception as e:
-            print(f"Error searching memories in PostgreSQL: {e}")
+            print(f"Error searching memories in PostgreSQL: {e}", file=sys.stderr)
             return []
     
     def get_timeline(self, agent_id: Optional[str] = None,
@@ -303,7 +304,7 @@ class PostgreSQLStore(BaseStore):
                     
                     return memories
         except Exception as e:
-            print(f"Error getting timeline from PostgreSQL: {e}")
+            print(f"Error getting timeline from PostgreSQL: {e}", file=sys.stderr)
             return []
     
     def delete_memory(self, memory_id: str) -> bool:
@@ -325,7 +326,7 @@ class PostgreSQLStore(BaseStore):
                     conn.commit()
                     return cursor.rowcount > 0
         except Exception as e:
-            print(f"Error deleting memory from PostgreSQL: {e}")
+            print(f"Error deleting memory from PostgreSQL: {e}", file=sys.stderr)
             return False
     
     def get_all_memories(self, limit: int = 10000) -> List[MemoryEntry]:
@@ -357,5 +358,5 @@ class PostgreSQLStore(BaseStore):
                 last_accessed=row['last_accessed']
             )
         except Exception as e:
-            print(f"Error converting row to memory: {e}")
+            print(f"Error converting row to memory: {e}", file=sys.stderr)
             return None 
