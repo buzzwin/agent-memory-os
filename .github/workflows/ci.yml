@@ -58,7 +58,7 @@ jobs:
         python -m pytest tests/test_memory.py -v --cov=agent_memory_sdk --cov-report=xml
 
     - name: Run event journal tests
-      run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py tests/test_memory_servers.py tests/test_agent_isolation.py tests/test_langchain_middleware.py tests/test_langgraph_and_callbacks.py tests/test_langgraph_agent_memory.py tests/test_openai_agents.py tests/test_api_clients.py tests/test_audit_chain.py tests/test_audit_trail.py tests/test_audit_integrations.py -v
+      run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py tests/test_memory_servers.py tests/test_agent_isolation.py tests/test_langchain_middleware.py tests/test_langgraph_and_callbacks.py tests/test_langgraph_agent_memory.py tests/test_openai_agents.py tests/test_api_clients.py tests/test_audit_chain.py tests/test_audit_trail.py tests/test_audit_integrations.py tests/test_openai_agents_audit.py tests/test_langsmith_link.py -v
 
     - name: Run PostgreSQL store tests
       run: python -m pytest tests/test_postgresql_store.py tests/test_note_search.py -v
@@ -120,10 +120,10 @@ jobs:
         include:
           - name: CrewAI
             extra: crewai
-            test: python -m pytest tests/test_crewai.py -v && python examples/crewai_agent_demo.py
+            test: python -m pytest tests/test_crewai.py tests/test_crewai_audit.py -v && python examples/crewai_agent_demo.py
           - name: Claude Agent SDK
             extra: claude-agent-sdk
-            test: python -m pytest tests/test_claude_agent.py -v
+            test: python -m pytest tests/test_claude_agent.py tests/test_claude_agent_audit.py -v
 
     steps:
     - uses: actions/checkout@v4

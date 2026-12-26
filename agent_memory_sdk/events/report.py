@@ -154,6 +154,7 @@ def render_report(
 
 def _activity(records, flagged) -> List[str]:
     groups: Dict[str, List[str]] = {}
+    traces: Dict[str, List[str]] = {}
     first = max(0, len(records) - MAX_SHOWN)
     for number, record in enumerate(records[first:], first + 1):
         try:
@@ -178,6 +179,9 @@ def _activity(records, flagged) -> List[str]:
                 str(body.get("event_type")), str(body.get("event_type"))
             )
             detail = _describe(body)
+            trace = str((body.get("metadata") or {}).get("langsmith_trace_id") or "")
+            if trace and trace not in traces.setdefault(group, []):
+                traces[group].append(trace)
         when = str(body.get("timestamp") or entry.get("recorded_at") or "")
         mark = "<br><span class=flag>Problem</span>" if number in flagged else ""
         groups.setdefault(group, []).append(
@@ -189,6 +193,11 @@ def _activity(records, flagged) -> List[str]:
     if removals:
         groups["Removals"] = removals
     return [
-        f"<h3>{escape(name)}</h3><ol>{''.join(items)}</ol>"
+        f"<h3>{escape(name)}</h3>"
+        + "".join(
+            f"<p class=soft>LangSmith trace {escape(trace)}</p>"
+            for trace in traces.get(name, ())
+        )
+        + f"<ol>{''.join(items)}</ol>"
         for name, items in groups.items()
     ]

@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import re
+import sys
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -91,6 +92,21 @@ class Run:
 _ACTIVE: ContextVar[Tuple[Tuple[int, Run], ...]] = ContextVar("audit_runs", default=())
 
 
+def current_langsmith_trace() -> Optional[str]:
+    """The ID of the LangSmith trace this code runs in, if there is one."""
+    # A trace can only be active once something else has loaded LangSmith.
+    langsmith = sys.modules.get("langsmith.run_helpers")
+    if langsmith is None:
+        return None
+    try:
+        tree = langsmith.get_current_run_tree()
+        return str(tree.trace_id) if tree is not None else None
+    except Exception:
+        # The link is an extra. Losing it must not stop an agent.
+        logger.warning("Could not read the LangSmith trace", exc_info=True)
+        return None
+
+
 class AuditTrail:
     """Write agent activity to a journal.
 
@@ -136,10 +152,14 @@ class AuditTrail:
 
     def current_run(self, *, session_id: Optional[str] = None) -> Run:
         """The enclosing run, or a new one for a call made on its own."""
+        return self.active_run() or self.new_run(session_id=session_id)
+
+    def active_run(self) -> Optional[Run]:
+        """The innermost ``with trail.run():`` block of this trail, if any."""
         for owner, run in reversed(_ACTIVE.get()):
             if owner == id(self):
                 return run
-        return self.new_run(session_id=session_id)
+        return None
 
     def write(
         self,
@@ -148,21 +168,30 @@ class AuditTrail:
         payload: Dict[str, Any],
         *,
         cause: Optional[str] = None,
+        langsmith_trace: Optional[str] = None,
     ) -> Optional[str]:
         """Record one step and return its event ID, or None if permissive mode
-        let a failure pass."""
+        let a failure pass. The step is linked to the LangSmith trace it runs in
+        unless you name another one."""
         event_id = str(uuid4())
         written = self._append(
             run,
-            [self._draft(run, event_id, event_type, payload, cause)],
+            [self._draft(run, event_id, event_type, payload, cause, langsmith_trace)],
         )
         if written and event_type == "agent_response":
             run.last_answer_id = event_id
         return event_id if written else None
 
-    def write_input(self, run: Run, value: Any, **details) -> Optional[str]:
+    def write_input(
+        self, run: Run, value: Any, *, langsmith_trace: Optional[str] = None, **details
+    ) -> Optional[str]:
         """Record what a model is about to be given."""
-        return self.write(run, "observation", self._input_payload(value, details))
+        return self.write(
+            run,
+            "observation",
+            self._input_payload(value, details),
+            langsmith_trace=langsmith_trace,
+        )
 
     def record(
         self,
@@ -254,8 +283,10 @@ class AuditTrail:
         run = Run(event.correlation_id or event.event_id, event.session_id)
         review_id = str(uuid4())
         payload = {"reviewer": reviewer, "decision": decision, "note": note}
+        # The review belongs to the trace of the answer, not to the reviewer's.
+        trace = event.metadata.get("langsmith_trace_id") or ""
         self.journal.append_event(
-            self._draft(run, review_id, "feedback", payload, event_id)
+            self._draft(run, review_id, "feedback", payload, event_id, str(trace))
         )
         return review_id
 
@@ -269,7 +300,9 @@ class AuditTrail:
             }
         return {**details, "input": value}
 
-    def _draft(self, run, event_id, event_type, payload, cause):
+    def _draft(self, run, event_id, event_type, payload, cause, trace=None):
+        if trace is None:
+            trace = current_langsmith_trace()
         clean = {
             name: value for name, value in _plain(payload).items() if value is not None
         }
@@ -283,6 +316,7 @@ class AuditTrail:
             causation_id=cause if cause is not None else run.last_event_id,
             payload=_fit(self._mask(clean)),
             source=self._source,
+            metadata={"langsmith_trace_id": trace} if trace else {},
         )
 
     def _mask(self, value):

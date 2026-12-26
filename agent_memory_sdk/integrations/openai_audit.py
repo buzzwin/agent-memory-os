@@ -1,11 +1,12 @@
 """Record every model call made through an OpenAI client."""
 
 import asyncio
+import contextvars
 import functools
 import inspect
 from typing import Any, Dict
 
-from ..events.audit import AuditTrail, Run
+from ..events.audit import AuditTrail, Run, current_langsmith_trace
 
 
 def audit_openai(client, trail: AuditTrail, *, provider: str = "openai"):
@@ -57,7 +58,10 @@ def _record_calls(method, trail, provider):
                 await _in_thread(_write_error, trail, run, error)
                 raise
             if hasattr(result, "_iterator"):
-                result._iterator = _watch_async(result._iterator, trail, run, provider)
+                trace = current_langsmith_trace()
+                result._iterator = _watch_async(
+                    result._iterator, trail, run, provider, trace
+                )
             else:
                 await _in_thread(_write_result, trail, run, result, provider)
             return result
@@ -75,7 +79,8 @@ def _record_calls(method, trail, provider):
             _write_error(trail, run, error)
             raise
         if hasattr(result, "_iterator"):
-            result._iterator = _watch(result._iterator, trail, run, provider)
+            trace = current_langsmith_trace()
+            result._iterator = _watch(result._iterator, trail, run, provider, trace)
         else:
             _write_result(trail, run, result, provider)
         return result
@@ -84,10 +89,10 @@ def _record_calls(method, trail, provider):
 
 
 async def _in_thread(function, *args, **kwargs):
+    # asyncio.to_thread() needs Python 3.9. Like it, keep the caller's context.
+    call = functools.partial(function, *args, **kwargs)
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(
-        None, functools.partial(function, *args, **kwargs)
-    )
+    return await loop.run_in_executor(None, contextvars.copy_context().run, call)
 
 
 def _was_given(value) -> bool:
@@ -100,8 +105,13 @@ def _tool_name(tool):
     return tool.get("name") or tool.get("function", {}).get("name") or tool.get("type")
 
 
-def _write_error(trail, run, error):
-    trail.write(run, "error", {"error": type(error).__name__, "message": str(error)})
+def _write_error(trail, run, error, trace=None):
+    trail.write(
+        run,
+        "error",
+        {"error": type(error).__name__, "message": str(error)},
+        langsmith_trace=trace,
+    )
 
 
 def _write_result(trail: AuditTrail, run: Run, result: Any, provider: str):
@@ -225,31 +235,32 @@ class _Collector:
         }
 
 
-def _finish(trail, run, provider, collector, error=None, stopped=False):
+def _finish(trail, run, provider, trace, collector, error=None, stopped=False):
+    # The stream can be read after the traced function has returned.
     details = {"provider": provider, **collector.result(), "streamed": True}
     if error is not None or stopped:
         details["incomplete"] = True
-    trail.write(run, "agent_response", details)
+    trail.write(run, "agent_response", details, langsmith_trace=trace)
     if error is not None:
-        _write_error(trail, run, error)
+        _write_error(trail, run, error, trace)
 
 
-def _watch(items, trail, run, provider):
+def _watch(items, trail, run, provider, trace):
     collector = _Collector()
     try:
         for item in items:
             collector.add(item)
             yield item
     except GeneratorExit:
-        _finish(trail, run, provider, collector, stopped=True)
+        _finish(trail, run, provider, trace, collector, stopped=True)
         raise
     except Exception as error:
-        _finish(trail, run, provider, collector, error)
+        _finish(trail, run, provider, trace, collector, error)
         raise
-    _finish(trail, run, provider, collector)
+    _finish(trail, run, provider, trace, collector)
 
 
-async def _watch_async(items, trail, run, provider):
+async def _watch_async(items, trail, run, provider, trace):
     collector = _Collector()
     try:
         async for item in items:
@@ -257,9 +268,9 @@ async def _watch_async(items, trail, run, provider):
             yield item
     except (GeneratorExit, asyncio.CancelledError):
         # Awaiting is not allowed while an async generator closes.
-        _finish(trail, run, provider, collector, stopped=True)
+        _finish(trail, run, provider, trace, collector, stopped=True)
         raise
     except Exception as error:
-        await _in_thread(_finish, trail, run, provider, collector, error)
+        await _in_thread(_finish, trail, run, provider, trace, collector, error)
         raise
-    await _in_thread(_finish, trail, run, provider, collector)
+    await _in_thread(_finish, trail, run, provider, trace, collector)

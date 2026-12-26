@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The audit trail records three more agent libraries: `AuditRunHooks` for the OpenAI Agents SDK, `ClaudeAgentAudit` for the Claude Agent SDK and `audit_crew` for CrewAI. See the [audit trail guide](docs/audit-trail.md).
+- Audit entries carry the ID of the LangSmith trace they ran in, and the HTML report shows it.
+
 ## 2.2.0
 
 ### Added
