@@ -75,3 +75,16 @@ def test_notes_round_trip():
     assert manager.get_memory(first.id) is None
     assert manager.get_memories_by_agent(agent) == [second]
     assert manager.delete_memory(second.id)
+
+
+def test_connection_string_from_the_environment(monkeypatch):
+    monkeypatch.setattr(PostgreSQLStore, "_ensure_table_exists", lambda self: None)
+    monkeypatch.setenv("POSTGRESQL_CONNECTION_STRING", "postgresql://db.example/notes")
+    assert PostgreSQLStore().connection_string == "postgresql://db.example/notes"
+    assert "@other:" in PostgreSQLStore(host="other").connection_string
+    assert PostgreSQLStore("postgresql://given").connection_string.endswith("given")
+
+
+def test_pinecone_is_reported_as_unfinished():
+    with pytest.raises(NotImplementedError, match="sqlite or postgresql"):
+        MemoryManager(store_type="pinecone")

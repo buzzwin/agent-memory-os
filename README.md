@@ -81,7 +81,7 @@ This results in fragile systems and poor user experience.
 
 #### Testing & Examples
 
-- ✅ Comprehensive unit tests (9/9 passing)
+- ✅ Unit and integration tests, run in CI on Python 3.10, 3.11 and 3.12
 - ✅ Working demo with CrewAI integration example
 - ✅ Memory persistence demonstration
 
@@ -94,7 +94,7 @@ This results in fragile systems and poor user experience.
 - ✅ **MemoryAwareAgent** - Wrapper for any LangChain agent with memory capabilities
 - ✅ **Complete integration demo** - Working example with all components
 - ✅ **Memory persistence** - Memories survive across sessions and agent restarts
-- ✅ **Semantic search** - Basic text-based search for relevant memories
+- ✅ **Memory search** - Ranked word search for relevant memories
 - ✅ **Timeline retrieval** - Get chronological history of agent activities
 
 #### LangGraph Integration ✅ **NEW - COMPLETE**
@@ -136,7 +136,7 @@ This results in fragile systems and poor user experience.
 - ✅ **Complete MCP server implementation** for Claude Desktop integration
 - ✅ **Memory tools**: search, create, update, delete, and get statistics
 - ✅ **Memory resources**: individual memories and summary overview
-- ✅ **Multiple storage backends**: SQLite, Pinecone, and PostgreSQL support
+- ✅ **Multiple storage backends**: SQLite and PostgreSQL
 - ✅ **CLI interface**: `agent-memory-mcp` command with full configuration options
 - ✅ **stdio mode**: Works with Claude Desktop and other local MCP clients
 - ✅ **Configuration files**: Ready-to-use configs for Claude Desktop
@@ -144,13 +144,11 @@ This results in fragile systems and poor user experience.
 
 ### 🚧 **Partially Implemented**
 
-#### Semantic Search
+#### Search
 
-- ✅ **Vector similarity search** with Pinecone integration
-- ✅ **Model-based embeddings** using `llama-text-embed-v2` (1024 dimensions)
-- ✅ **High-quality semantic search** across all memory types
 - ✅ **Ranked word search** for SQLite and PostgreSQL. It matches shared words, not meaning
-- ✅ **Cosine similarity** calculations for relevance scoring
+- ❌ **Search by meaning**. Embeddings are placeholders made from a hash, and search does not use them
+- ❌ **Pinecone**. The store is unfinished and cannot be created yet
 
 #### LangChain Integration
 
@@ -173,12 +171,6 @@ This results in fragile systems and poor user experience.
 
 #### Storage Backends
 
-- ✅ **Pinecone Integration** - Vector database with semantic search
-  - ✅ Model-based embeddings with `llama-text-embed-v2`
-  - ✅ 1024-dimensional vectors for high-quality semantic search
-  - ✅ Automatic index creation and management
-  - ✅ Cross-session memory persistence
-  - ✅ Full CRUD operations with metadata
 - ✅ **PostgreSQL Integration** - Production-ready relational database
   - ✅ Full-text search with PostgreSQL's tsvector/tsquery
   - ✅ JSONB support for flexible metadata storage
@@ -186,7 +178,7 @@ This results in fragile systems and poor user experience.
   - ✅ High-performance indexing and querying
   - ✅ Scalable for large memory datasets
 - ✅ **Store Factory** - Adapter pattern for multiple backends
-- ✅ **Auto-detection** - Automatically chooses SQLite, PostgreSQL, or Pinecone
+- ❌ Pinecone (started, not usable yet)
 - ❌ Redis backend
 - ❌ Other vector databases (Weaviate, Qdrant, etc.)
 - ❌ Cloud storage options
@@ -207,7 +199,7 @@ Enable a basic CrewAI, LangChain, LangGraph, or REST API agent to:
 
 - ✅ Remember key facts across sessions
 - ✅ Recall specific past interactions (episodic)
-- ✅ Retrieve semantically relevant info when prompted (basic text search)
+- ✅ Retrieve relevant info when prompted (ranked word search)
 - ✅ Track events across time
 - ✅ Access and manage memory remotely via HTTP or Python client
 
@@ -227,7 +219,7 @@ agent-memory-os/
 │   │   ├── __init__.py
 │   │   ├── base_store.py      # Abstract base class
 │   │   ├── sqlite_store.py    # SQLite storage implementation
-│   │   ├── pinecone_store.py  # Pinecone vector storage
+│   │   ├── pinecone_store.py  # Pinecone storage (unfinished)
 │   │   └── store_factory.py   # Store factory for backend selection
 │   ├── utils/                 # Utility functions
 │   │   ├── __init__.py
@@ -303,7 +295,7 @@ python run_api.py --host 127.0.0.1 --port 8000
 **Features:**
 
 - Full CRUD operations for memories
-- Semantic search and filtering
+- Ranked word search and filtering
 - Agent-specific endpoints
 - Real-time statistics and health monitoring
 
@@ -370,7 +362,7 @@ This will:
 ```python
 from agent_memory_sdk import MemoryManager, MemoryType
 
-# Initialize memory manager (auto-detects SQLite or Pinecone)
+# Initialize memory manager (uses a local SQLite file by default)
 memory_manager = MemoryManager()
 
 # Add memories
@@ -382,7 +374,7 @@ memory_manager.add_memory(
     tags=["preference", "programming"]
 )
 
-# Search memories (semantic search with Pinecone, text search with SQLite)
+# Search memories by their words, best match first
 results = memory_manager.search_memory("Python")
 ```
 
@@ -395,19 +387,6 @@ The system supports multiple storage backends:
 ```python
 # Local SQLite storage
 memory_manager = MemoryManager(store_type="sqlite", db_path="memories.db")
-```
-
-#### Pinecone (Cloud - Vector Search)
-
-```bash
-# Set environment variables
-export PINECONE_API_KEY="your-api-key"
-export PINECONE_ENVIRONMENT="your-environment"
-```
-
-```python
-# Pinecone vector storage with semantic search
-memory_manager = MemoryManager(store_type="pinecone", index_name="my-memories")
 ```
 
 #### PostgreSQL (Production - Relational Database)
@@ -438,24 +417,6 @@ memory_manager = MemoryManager(
     password="your_password"
 )
 ```
-
-### Try the Pinecone Demo
-
-```bash
-# Set your Pinecone credentials
-export PINECONE_API_KEY="your-api-key"
-export PINECONE_ENVIRONMENT="your-environment"
-
-# Run the demo
-python examples/pinecone_memory_demo.py
-```
-
-**Features demonstrated:**
-
-- Model-based embeddings with `llama-text-embed-v2`
-- High-quality semantic search
-- Memory persistence across sessions
-- Comparison between SQLite and Pinecone backends
 
 ### LangChain Integration
 
@@ -607,7 +568,7 @@ pip install 'agentic-memory-os[mcp]'
 
 The MCP server provides these tools to AI assistants:
 
-- **`search_memories`** - Search for memories using semantic search and filters
+- **`search_memories`** - Search for memories by their words, with filters
 - **`create_memory`** - Create new memory entries with metadata
 - **`get_memory_stats`** - Get statistics about stored memories
 - **`delete_memory`** - Delete specific memories by ID
@@ -625,7 +586,6 @@ The MCP server provides these tools to AI assistants:
 agent-memory-mcp --stdio
 
 # Use different storage backends
-agent-memory-mcp --stdio --store-type pinecone --index-name my-memories
 agent-memory-mcp --stdio --store-type postgresql --connection-string "postgresql://user:pass@localhost:5432/memories"
 ```
 
@@ -636,20 +596,6 @@ For different storage backends, use the advanced configuration:
 ```json
 {
   "mcpServers": {
-    "agent-memory-os-pinecone": {
-      "command": "agent-memory-mcp",
-      "args": [
-        "--stdio",
-        "--store-type",
-        "pinecone",
-        "--index-name",
-        "agent-memory-os"
-      ],
-      "env": {
-        "PINECONE_API_KEY": "your-pinecone-api-key-here",
-        "PINECONE_ENVIRONMENT": "your-pinecone-environment-here"
-      }
-    },
     "agent-memory-os-postgresql": {
       "command": "agent-memory-mcp",
       "args": ["--stdio", "--store-type", "postgresql"],
@@ -675,7 +621,7 @@ python examples/mcp_server_demo.py --stdio
 
 - 🧠 **Memory Management**: Create, search, and manage memories through MCP
 - 🔗 **Claude Desktop Integration**: Works seamlessly with Claude Desktop
-- 📊 **Multiple Storage Backends**: SQLite, Pinecone, and PostgreSQL support
+- 📊 **Multiple Storage Backends**: SQLite and PostgreSQL
 - 🌐 **HTTP and stdio modes**: Flexible deployment options
 - 🛠️ **Rich Tool Set**: Complete memory operations through MCP tools
 
@@ -705,9 +651,6 @@ python examples/api_demo.py
 # Web UI demo (creates sample data and launches web interface)
 python examples/web_ui_demo.py
 
-# Pinecone integration demo (requires Pinecone credentials)
-python examples/pinecone_memory_demo.py
-
 # PostgreSQL integration demo (requires PostgreSQL server)
 python examples/postgresql_memory_demo.py
 ```
@@ -720,21 +663,7 @@ python examples/postgresql_memory_demo.py
 - 🔌 **MCP Demo**: Claude Desktop integration with memory tools
 - 🌐 **API Demo**: HTTP client, async client, and REST endpoints
 - 🎨 **Web UI Demo**: Interactive web interface with sample data
-- 🌲 **Pinecone Demo**: Vector search with semantic embeddings
 - 🐘 **PostgreSQL Demo**: Full-text search with relational database
-
-### Debug and Maintenance Tools
-
-```bash
-# Debug Pinecone configuration
-python debug_pinecone.py
-
-# Debug Pinecone search functionality
-python debug_pinecone_search.py
-
-# Clean up old Pinecone indexes
-python cleanup_pinecone.py
-```
 
 ### Run Tests
 
@@ -751,34 +680,28 @@ python -m pytest tests/ -v
    - ✅ **Fixed**: All demo scripts now automatically find the project root
    - Run demos from any directory: `python examples/web_ui_demo.py`
 
-2. **Pinecone connection errors**
-
-   - Set environment variables: `export PINECONE_API_KEY="your-key"`
-   - Use supported environment: `export PINECONE_ENVIRONMENT="gcp-starter"`
-   - Run debug script: `python debug_pinecone.py`
-
-3. **PostgreSQL connection errors**
+2. **PostgreSQL connection errors**
 
    - Install driver: `pip install psycopg2-binary`
    - Set environment variables: `export POSTGRESQL_HOST="localhost"`
    - Create database: `createdb agent_memory`
    - Check connection: `psql -h localhost -U postgres -d agent_memory`
 
-4. **API server startup errors**
+3. **API server startup errors**
 
    - ✅ **Fixed**: MemoryManager initialization now properly handles store types
    - Ensure you're in the project root: `python run_api.py --host 127.0.0.1 --port 8000`
 
-5. **Memory search returning 0 results**
+4. **Memory search returning 0 results**
    - Check if memories were saved successfully
-   - Run debug script: `python debug_pinecone_search.py`
-   - Clean up old indexes: `python cleanup_pinecone.py`
+   - Search matches words, not meaning. Try a word that appears in the memory
+   - Check stderr. The stores print errors there and return no results
 
 ---
 
 ## 🔗 Status
 
-🚀 **MVP Complete + Full Framework Integration + Vector Search** — Core memory system is working with SQLite and Pinecone storage, comprehensive LangChain, LangGraph, and REST API integrations, persistent memory across sessions, and high-quality semantic search capabilities.
+🚀 **MVP Complete** — Memory works with SQLite and PostgreSQL storage, ranked word search, LangChain, LangGraph, MCP and REST API integrations, and persists across sessions.
 
 **Current Capabilities:**
 
@@ -789,19 +712,17 @@ python -m pytest tests/ -v
 - ✅ REST API for remote memory access (HTTP, Python, async)
 - ✅ Web UI for memory visualization and management
 - ✅ Memory-aware responses with context
-- ✅ Timeline and semantic search
+- ✅ Timeline and ranked word search
 - ✅ Cross-session memory persistence
 - ✅ Agent-specific memory isolation
-- ✅ **Vector similarity search** with Pinecone integration
-- ✅ **Model-based embeddings** for high-quality semantic search
 - ✅ **Robust demo scripts** that work from any directory
-- ✅ **Comprehensive debugging tools** for troubleshooting
 
 **Next Milestones:**
 
-1. Add CrewAI integration
-2. Implement memory compression and summarization
-3. Add memory importance scoring
+1. Optional embeddings, to search by meaning
+2. Add CrewAI integration
+3. Implement memory compression and summarization
+4. Add memory importance scoring
 
 ---
 

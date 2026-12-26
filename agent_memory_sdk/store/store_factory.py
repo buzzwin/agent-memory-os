@@ -33,14 +33,15 @@ class StoreFactory:
         if store_type == "sqlite":
             return SQLiteStore(**kwargs)
         elif store_type == "pinecone":
-            # PineconeStore does not implement BaseStore yet, so this raises TypeError.
-            return PineconeStore(**kwargs)  # type: ignore[abstract]
+            raise NotImplementedError(
+                "The Pinecone store is unfinished. Use sqlite or postgresql."
+            )
         elif store_type == "postgresql":
             return PostgreSQLStore(**kwargs)
         else:
             raise ValueError(
                 f"Unsupported store type: {store_type}. "
-                f"Supported types: sqlite, pinecone, postgresql"
+                f"Supported types: sqlite, postgresql"
             )
 
     @staticmethod
@@ -51,7 +52,7 @@ class StoreFactory:
         Returns:
             List of available store type names
         """
-        return ["sqlite", "pinecone", "postgresql"]
+        return ["sqlite", "postgresql"]
 
     @staticmethod
     def create_store_from_env() -> BaseStore:
@@ -62,7 +63,7 @@ class StoreFactory:
         - MEMORY_STORE_TYPE: Type of store ('sqlite', 'pinecone', 'postgresql')
         - PINECONE_API_KEY: Pinecone API key (for pinecone store)
         - PINECONE_ENVIRONMENT: Pinecone environment (for pinecone store)
-        - DATABASE_URL: Database URL (for postgresql store)
+        - POSTGRESQL_CONNECTION_STRING: Database URL (for postgresql store)
 
         Returns:
             BaseStore: Instance of the specified store type

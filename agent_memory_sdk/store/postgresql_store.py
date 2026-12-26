@@ -37,13 +37,17 @@ class PostgreSQLStore(BaseStore):
         Initialize PostgreSQL store
 
         Args:
-            connection_string: PostgreSQL connection string
+            connection_string: PostgreSQL connection string. Without it or any
+                connection parameters, POSTGRESQL_CONNECTION_STRING is used.
             **kwargs: Additional connection parameters (host, port, database, user, password)
         """
         if not POSTGRESQL_AVAILABLE:
             raise ImportError(
                 "PostgreSQL client not installed. Install with: pip install psycopg2-binary"
             )
+
+        if not connection_string and not any(kwargs.values()):
+            connection_string = os.getenv("POSTGRESQL_CONNECTION_STRING")
 
         # Build connection string from kwargs if not provided
         if connection_string:
