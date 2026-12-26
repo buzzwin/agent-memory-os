@@ -97,6 +97,28 @@ Decisions are `approved`, `rejected` or `changed`. Put several calls in one
 `with trail.run():` block to link them. `journal.trace_causation(event_id)`
 follows an answer back to what caused it.
 
+## Find the LangSmith trace
+
+If you also trace your agents with [LangSmith](https://docs.langchain.com/langsmith),
+each step is saved with the ID of the trace it ran in. There is nothing to set up.
+The report shows the ID under each run, and events have it in their metadata:
+
+```python
+from langsmith import Client
+
+trace_id = event.metadata["langsmith_trace_id"]
+print(Client().read_run(trace_id).url)
+```
+
+This covers LangChain and LangGraph with `LANGSMITH_TRACING=true`, LangSmith's own
+integration for the OpenAI Agents SDK, and anything that runs inside a
+`@traceable` function. A review gets the trace of the answer it is about.
+
+Only the ID is shared between the two. The trail sends nothing to LangSmith, and
+its masks do not change what LangSmith receives. LangSmith deletes traces when
+their retention period ends, and may skip some if you turned on sampling, so an ID
+can outlive its trace.
+
 ## Choose what is kept
 
 | Setting | Effect |

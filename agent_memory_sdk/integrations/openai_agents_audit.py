@@ -1,7 +1,6 @@
 """Record what agents built with the OpenAI Agents SDK do."""
 
 import asyncio
-import functools
 import threading
 from collections import OrderedDict
 from typing import Any, Optional, Tuple
@@ -51,7 +50,7 @@ class AuditRunHooks(RunHooks[Any]):
             return self._runs[key][1]
 
     async def on_llm_start(self, context, agent, system_prompt, input_items):
-        await _in_thread(
+        await asyncio.to_thread(
             self._trail.write_input,
             self._run(context),
             input_items,
@@ -79,7 +78,7 @@ class AuditRunHooks(RunHooks[Any]):
                 )
             elif kind != "reasoning":  # hosted tools, and anything newer
                 calls.append(item)
-        await _in_thread(
+        await asyncio.to_thread(
             self._trail.write,
             self._run(context),
             "agent_response",
@@ -98,7 +97,7 @@ class AuditRunHooks(RunHooks[Any]):
 
     async def on_tool_start(self, context, agent, tool):
         run = self._run(context)
-        event_id = await _in_thread(
+        event_id = await asyncio.to_thread(
             self._trail.write,
             run,
             "tool_invocation",
@@ -118,7 +117,7 @@ class AuditRunHooks(RunHooks[Any]):
     async def on_tool_end(self, context, agent, tool, result):
         with self._lock:
             cause = self._tools.pop(self._tool_key(context, tool), None)
-        await _in_thread(
+        await asyncio.to_thread(
             self._trail.write,
             self._run(context),
             "tool_result",
@@ -128,7 +127,7 @@ class AuditRunHooks(RunHooks[Any]):
 
     async def on_handoff(self, context, from_agent, to_agent):
         run = self._run(context)
-        await _in_thread(
+        await asyncio.to_thread(
             self._trail.write,
             run,
             "decision",
@@ -150,10 +149,3 @@ def _model_name(agent) -> Optional[str]:
     if model is None or isinstance(model, str):
         return model
     return getattr(model, "model", None) or type(model).__name__
-
-
-async def _in_thread(function, *args, **kwargs):
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(
-        None, functools.partial(function, *args, **kwargs)
-    )

@@ -2,7 +2,6 @@
 
 import asyncio
 import copy
-import functools
 import logging
 from contextlib import nullcontext
 from contextvars import ContextVar
@@ -152,7 +151,7 @@ def _llm_class(base, audit):
             return answer
 
         async def acall(self, messages, *args, **kwargs):
-            run, details = await _in_thread(
+            run, details = await asyncio.to_thread(
                 _start, audit, self, messages, args, kwargs, audit.run()
             )
             used = _USAGE.set([])
@@ -160,11 +159,11 @@ def _llm_class(base, audit):
                 answer = await super().acall(messages, *args, **kwargs)
                 tokens = _tokens(_USAGE.get())
             except Exception as error:
-                await _in_thread(_fail, audit, run, error)
+                await asyncio.to_thread(_fail, audit, run, error)
                 raise
             finally:
                 _USAGE.reset(used)
-            await _in_thread(_answer, audit, run, details, answer, tokens)
+            await asyncio.to_thread(_answer, audit, run, details, answer, tokens)
             return answer
 
         def _track_token_usage_internal(self, usage_data):
@@ -306,8 +305,3 @@ def _after_tool(context):
         logger.error("The audit trail could not save a tool result", exc_info=True)
         audit.error = error
     return None
-
-
-async def _in_thread(function, *args):
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, functools.partial(function, *args))

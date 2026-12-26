@@ -9,8 +9,9 @@ from typing import Any, Dict, Optional
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
+from langsmith.utils import tracing_is_enabled
 
-from ...events.audit import AuditTrail, Run
+from ...events.audit import AuditTrail, Run, current_langsmith_trace
 
 _GAP = (
     "On Python 3.10, async LangChain agents do not report their model calls, so "
@@ -39,6 +40,7 @@ class AuditCallbackHandler(BaseCallbackHandler):
         self.run_inline = sys.version_info < (3, 11)
         self._lock = threading.Lock()
         self._runs: "OrderedDict[UUID, Run]" = OrderedDict()
+        self._traces: "OrderedDict[UUID, str]" = OrderedDict()
         self._causes: "OrderedDict[UUID, Optional[str]]" = OrderedDict()
 
     def _run(self, run_id: UUID, parent: Optional[UUID], metadata=None) -> Run:
@@ -54,7 +56,22 @@ class AuditCallbackHandler(BaseCallbackHandler):
             self._runs[run_id] = run
             while len(self._runs) > _MAX_TRACKED:
                 self._runs.popitem(last=False)
+            self._link(run_id, parent)
             return run
+
+    def _link(self, run_id: UUID, parent: Optional[UUID]) -> None:
+        """Remember which LangSmith trace a call belongs to."""
+        trace = (
+            self._traces.get(run_id)
+            or self._traces.get(parent)  # type: ignore
+            or current_langsmith_trace()
+        )
+        if trace is None and parent is None and tracing_is_enabled() is True:
+            trace = str(run_id)  # LangSmith names a trace after its first call
+        if trace is not None:
+            self._traces[run_id] = trace
+            while len(self._traces) > _MAX_TRACKED:
+                self._traces.popitem(last=False)
 
     def _check_async(self):
         if sys.version_info >= (3, 11):
@@ -80,6 +97,7 @@ class AuditCallbackHandler(BaseCallbackHandler):
     def _forget(self, run_id: UUID) -> None:
         with self._lock:
             self._runs.pop(run_id, None)
+            self._traces.pop(run_id, None)
 
     def on_chain_start(
         self,
@@ -132,6 +150,7 @@ class AuditCallbackHandler(BaseCallbackHandler):
             shown,
             model=named.get("ls_model_name"),
             provider=named.get("ls_provider"),
+            langsmith_trace=self._traces.get(run_id),
         )
         self._remember(run_id, event_id)
 
@@ -153,7 +172,13 @@ class AuditCallbackHandler(BaseCallbackHandler):
             }
         details["output"] = texts[0] if len(texts) == 1 else texts
         details["tool_calls"] = calls
-        self._trail.write(run, "agent_response", details, cause=self._cause(run_id))
+        self._trail.write(
+            run,
+            "agent_response",
+            details,
+            cause=self._cause(run_id),
+            langsmith_trace=self._traces.get(run_id),
+        )
         self._forget(run_id)
 
     def on_llm_error(self, error, *, run_id, parent_run_id=None, **kwargs):
@@ -179,6 +204,7 @@ class AuditCallbackHandler(BaseCallbackHandler):
                 "input": inputs if inputs is not None else input_str,
             },
             cause=run.last_answer_id,
+            langsmith_trace=self._traces.get(run_id),
         )
         self._remember(run_id, event_id)
 
@@ -193,6 +219,7 @@ class AuditCallbackHandler(BaseCallbackHandler):
                 "status": getattr(output, "status", "success"),
             },
             cause=self._cause(run_id),
+            langsmith_trace=self._traces.get(run_id),
         )
         self._forget(run_id)
 
@@ -206,6 +233,7 @@ class AuditCallbackHandler(BaseCallbackHandler):
             "error",
             {"error": type(error).__name__, "message": str(error)},
             cause=self._cause(run_id),
+            langsmith_trace=self._traces.get(run_id),
         )
         self._forget(run_id)
 
