@@ -34,5 +34,5 @@ wheel, and uploads using GitHub’s short-lived identity. Verify the published
 version with `python -m pip index versions agentic-memory-os`.
 
 After publication, install with
-`python -m pip install 'agentic-memory-os[journal]==2.2.0'`. The repository
+`python -m pip install 'agentic-memory-os[journal]==2.3.0'`. The repository
 README provides an install command that works directly from GitHub.
