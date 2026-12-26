@@ -61,7 +61,7 @@ jobs:
       run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py tests/test_memory_servers.py -v
 
     - name: Run PostgreSQL store tests
-      run: python -m pytest tests/test_postgresql_store.py -v
+      run: python -m pytest tests/test_postgresql_store.py tests/test_note_search.py -v
 
     - name: Run regression tests
       run: |

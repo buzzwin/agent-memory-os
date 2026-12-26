@@ -66,7 +66,7 @@ This results in fragile systems and poor user experience.
 #### Memory Operations
 
 - ✅ Add memories with metadata and timestamps
-- ✅ Search memories by content (text-based LIKE search)
+- ✅ Search memories by content (ranked word search, with stemming)
 - ✅ Filter memories by type, agent_id, session_id
 - ✅ Retrieve episodic memories for specific agents/sessions
 - ✅ Get chronological timeline of memories
@@ -147,7 +147,7 @@ This results in fragile systems and poor user experience.
 - ✅ **Vector similarity search** with Pinecone integration
 - ✅ **Model-based embeddings** using `llama-text-embed-v2` (1024 dimensions)
 - ✅ **High-quality semantic search** across all memory types
-- ✅ **Fallback text search** for SQLite backend
+- ✅ **Ranked word search** for SQLite and PostgreSQL. It matches shared words, not meaning
 - ✅ **Cosine similarity** calculations for relevance scoring
 
 #### LangChain Integration

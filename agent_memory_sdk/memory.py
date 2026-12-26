@@ -103,7 +103,10 @@ class MemoryManager:
         tags: Optional[List[str]] = None,
     ) -> List[MemoryEntry]:
         """
-        Search for memories by semantic similarity
+        Search for memories by their words
+
+        Notes containing the whole query come first, then notes sharing any
+        of its words, most relevant first.
 
         Args:
             query: Search query
