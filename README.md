@@ -61,6 +61,7 @@ This results in fragile systems and poor user experience.
 - **MemoryEntry** - Data model for individual memories
 - **MemoryType** - Enum for episodic, semantic, and temporal memory types
 - **SQLiteStore** - Persistent storage backend with full CRUD operations
+- **AuditTrail** - Records agent activity in a signed event journal that shows later changes. See the [audit trail guide](https://github.com/buzzwin/agent-memory-os/blob/main/docs/audit-trail.md)
 - **Basic embedding generation** - Hash-based embeddings for demo purposes
 
 #### Memory Operations
@@ -843,7 +844,7 @@ Bind each handle to the authenticated tenant and agent in your application.
 Opening a fresh file applies the journal schema automatically. Existing users
 can introduce explicit new event capture alongside their memory store.
 
-The [audit trail guide](docs/audit-trail.md) shows how to record OpenAI,
+The [audit trail guide](https://github.com/buzzwin/agent-memory-os/blob/main/docs/audit-trail.md) shows how to record OpenAI,
 LangChain and LangGraph agents, sign the records, and check whether anyone
 changed them. Try it with `python -m examples.audit_trail_demo`.
 
