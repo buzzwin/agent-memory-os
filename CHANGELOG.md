@@ -24,5 +24,6 @@
 ### Fixed
 
 - `MemoryGraph` passes its input to the graph. LangGraph dropped it before. It also recalls notes for chat messages.
+- `MemoryAPIClient` and `AsyncMemoryAPIClient` can send requests with a memory type, such as creating a memory. These always failed before.
 - `POSTGRESQL_CONNECTION_STRING` is used. The documentation described it, but nothing read it.
 - `MemoryCallbackHandler` works inside `create_agent` and records tool results.

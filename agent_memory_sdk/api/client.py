@@ -56,7 +56,9 @@ class MemoryAPIClient:
 
     def create_memory(self, request: MemoryCreateRequest) -> MemoryResponse:
         """Create a new memory"""
-        response = self._make_request("POST", "/memories", json=request.dict())
+        response = self._make_request(
+            "POST", "/memories", json=request.model_dump(mode="json")
+        )
         return MemoryResponse(**response.json())
 
     def get_memory(self, memory_id: str) -> MemoryResponse:
@@ -69,7 +71,7 @@ class MemoryAPIClient:
     ) -> MemoryResponse:
         """Update an existing memory"""
         response = self._make_request(
-            "PUT", f"/memories/{memory_id}", json=request.dict()
+            "PUT", f"/memories/{memory_id}", json=request.model_dump(mode="json")
         )
         return MemoryResponse(**response.json())
 
@@ -80,7 +82,9 @@ class MemoryAPIClient:
 
     def search_memories(self, request: MemorySearchRequest) -> MemorySearchResponse:
         """Search memories with semantic and filtering"""
-        response = self._make_request("POST", "/memories/search", json=request.dict())
+        response = self._make_request(
+            "POST", "/memories/search", json=request.model_dump(mode="json")
+        )
         return MemorySearchResponse(**response.json())
 
     def quick_search(self, query: str, **kwargs) -> MemorySearchResponse:
@@ -102,7 +106,7 @@ class MemoryAPIClient:
     ) -> MemoryResponse:
         """Create a new memory for a specific agent"""
         response = self._make_request(
-            "POST", f"/agents/{agent_id}/memories", json=request.dict()
+            "POST", f"/agents/{agent_id}/memories", json=request.model_dump(mode="json")
         )
         return MemoryResponse(**response.json())
 
@@ -176,7 +180,9 @@ class AsyncMemoryAPIClient:
 
     async def create_memory(self, request: MemoryCreateRequest) -> MemoryResponse:
         """Create a new memory"""
-        data = await self._make_request("POST", "/memories", json=request.dict())
+        data = await self._make_request(
+            "POST", "/memories", json=request.model_dump(mode="json")
+        )
         return MemoryResponse(**data)
 
     async def get_memory(self, memory_id: str) -> MemoryResponse:
@@ -189,7 +195,7 @@ class AsyncMemoryAPIClient:
     ) -> MemoryResponse:
         """Update an existing memory"""
         data = await self._make_request(
-            "PUT", f"/memories/{memory_id}", json=request.dict()
+            "PUT", f"/memories/{memory_id}", json=request.model_dump(mode="json")
         )
         return MemoryResponse(**data)
 
@@ -201,7 +207,9 @@ class AsyncMemoryAPIClient:
         self, request: MemorySearchRequest
     ) -> MemorySearchResponse:
         """Search memories with semantic and filtering"""
-        data = await self._make_request("POST", "/memories/search", json=request.dict())
+        data = await self._make_request(
+            "POST", "/memories/search", json=request.model_dump(mode="json")
+        )
         return MemorySearchResponse(**data)
 
     async def quick_search(self, query: str, **kwargs) -> MemorySearchResponse:
@@ -225,7 +233,7 @@ class AsyncMemoryAPIClient:
     ) -> MemoryResponse:
         """Create a new memory for a specific agent"""
         data = await self._make_request(
-            "POST", f"/agents/{agent_id}/memories", json=request.dict()
+            "POST", f"/agents/{agent_id}/memories", json=request.model_dump(mode="json")
         )
         return MemoryResponse(**data)
 
