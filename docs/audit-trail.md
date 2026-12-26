@@ -40,6 +40,44 @@ from agent_memory_sdk import AuditCallbackHandler
 agent.invoke(inputs, config={"callbacks": [AuditCallbackHandler(trail)]})
 ```
 
+**OpenAI Agents SDK.** The hooks record model calls, tool calls and handoffs. An
+agent used as a tool runs on its own, so pass them to `as_tool(hooks=...)` too.
+
+```python
+from agent_memory_sdk import AuditRunHooks
+
+result = await Runner.run(agent, "Refund order 1042", hooks=AuditRunHooks(trail))
+```
+
+**Claude Agent SDK.** `add_to` records messages, tool calls and answers. `watch`
+adds the models, token counts, cost and refused tools, and raises if a step could
+not be saved. Without `watch`, strict mode stops the agent but raises nothing.
+Older versions of Claude Code may take a few more turns first, with every tool
+refused.
+
+```python
+from agent_memory_sdk import ClaudeAgentAudit
+
+audit = ClaudeAgentAudit(trail)
+options = audit.add_to(ClaudeAgentOptions(system_prompt="Be brief."))
+async for message in audit.watch(query(prompt="Refund order 1042", options=options)):
+    ...
+```
+
+Claude Code makes the model calls itself, so the trail has the user's message but
+not the system prompt or anything else Claude Code adds to it.
+
+**CrewAI.** `audit_crew` changes the crew you pass in and returns it. Call it once,
+after the crew is built. It covers the models and tools of every agent, the
+manager and the planner.
+
+```python
+from agent_memory_sdk import audit_crew
+
+crew = audit_crew(Crew(agents=[...], tasks=[...]), trail)
+crew.kickoff()
+```
+
 **Anything else.** Record a finished interaction yourself:
 
 ```python

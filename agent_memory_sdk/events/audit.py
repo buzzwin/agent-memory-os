@@ -136,10 +136,14 @@ class AuditTrail:
 
     def current_run(self, *, session_id: Optional[str] = None) -> Run:
         """The enclosing run, or a new one for a call made on its own."""
+        return self.active_run() or self.new_run(session_id=session_id)
+
+    def active_run(self) -> Optional[Run]:
+        """The innermost ``with trail.run():`` block of this trail, if any."""
         for owner, run in reversed(_ACTIVE.get()):
             if owner == id(self):
                 return run
-        return self.new_run(session_id=session_id)
+        return None
 
     def write(
         self,

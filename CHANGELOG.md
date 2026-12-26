@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The audit trail records three more agent libraries: `AuditRunHooks` for the OpenAI Agents SDK, `ClaudeAgentAudit` for the Claude Agent SDK and `audit_crew` for CrewAI. See the [audit trail guide](docs/audit-trail.md).
+
 ## 2.2.0
 
 ### Added

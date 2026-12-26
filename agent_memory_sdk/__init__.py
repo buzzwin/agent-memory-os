@@ -53,6 +53,9 @@ _ON_REQUEST = {
     "CrewAIMemory": ".integrations.crewai",
     "ClaudeAgentMemory": ".integrations.claude_agent",
     "AuditCallbackHandler": ".integrations.langchain.audit",
+    "AuditRunHooks": ".integrations.openai_agents_audit",
+    "ClaudeAgentAudit": ".integrations.claude_agent_audit",
+    "audit_crew": ".integrations.crewai_audit",
     "audit_openai": ".integrations.openai_audit",
 }
 __all__ = ["MemoryEntry", "MemoryType", *_CORE_EXPORTS]
