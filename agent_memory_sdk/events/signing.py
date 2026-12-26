@@ -1,12 +1,15 @@
 """Ed25519 keys that sign the journal's hash chain."""
 
+import base64
 import hashlib
+import json
 import os
 from pathlib import Path
 
 try:
     from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
     from cryptography.hazmat.primitives.asymmetric.ed25519 import (
         Ed25519PrivateKey,
         Ed25519PublicKey,
@@ -18,8 +21,20 @@ except ImportError as error:
     ) from error
 
 
+def _thumbprint(**jwk) -> str:
+    """The RFC 7638 name of a public key."""
+    text = json.dumps(jwk, sort_keys=True, separators=(",", ":"))
+    return _base64url(hashlib.sha256(text.encode()).digest())
+
+
+def _base64url(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).decode().rstrip("=")
+
+
 class VerifyKey:
     """The public half of a signing key. Give this to whoever checks the records."""
+
+    algorithm = "Ed25519"
 
     def __init__(self, key: Ed25519PublicKey):
         self._key = key
@@ -27,6 +42,7 @@ class VerifyKey:
             serialization.Encoding.Raw, serialization.PublicFormat.Raw
         )
         self.key_id = hashlib.sha256(raw).hexdigest()[:32]
+        self.thumbprint = _thumbprint(crv="Ed25519", kty="OKP", x=_base64url(raw))
 
     @classmethod
     def load(cls, path) -> "VerifyKey":
@@ -45,10 +61,54 @@ class VerifyKey:
 
     def verify(self, message: bytes, signature: str) -> bool:
         try:
-            self._key.verify(bytes.fromhex(signature), message)
-        except (InvalidSignature, ValueError):
+            return self.verify_bytes(message, bytes.fromhex(signature))
+        except ValueError:
+            return False
+
+    def verify_bytes(self, message: bytes, signature: bytes) -> bool:
+        try:
+            self._key.verify(signature, message)
+        except InvalidSignature:
             return False
         return True
+
+
+class ES256Key:
+    """An ECDSA P-256 public key, to check records written by other software."""
+
+    algorithm = "ES256"
+
+    def __init__(self, key: ec.EllipticCurvePublicKey):
+        if not isinstance(key.curve, ec.SECP256R1):
+            raise ValueError("the key is not on the P-256 curve")
+        self._key = key
+        numbers = key.public_numbers()
+        x, y = (_base64url(n.to_bytes(32, "big")) for n in (numbers.x, numbers.y))
+        self.thumbprint = _thumbprint(crv="P-256", kty="EC", x=x, y=y)
+
+    def verify_bytes(self, digest: bytes, signature: bytes) -> bool:
+        if len(signature) != 64:
+            return False
+        r, s = (
+            int.from_bytes(part, "big") for part in (signature[:32], signature[32:])
+        )
+        try:
+            self._key.verify(
+                utils.encode_dss_signature(r, s),
+                digest,
+                ec.ECDSA(utils.Prehashed(hashes.SHA256())),
+            )
+        except InvalidSignature:
+            return False
+        return True
+
+
+def load_verify_key(path):
+    """Read an Ed25519 or P-256 public key."""
+    key = serialization.load_pem_public_key(Path(path).read_bytes())
+    if isinstance(key, ec.EllipticCurvePublicKey):
+        return ES256Key(key)
+    return VerifyKey.load(path)
 
 
 class SigningKey:

@@ -290,6 +290,11 @@ class AuditTrail:
         )
         return review_id
 
+    def end_session(self, session_id: Optional[str] = None) -> bool:
+        """Close a session's Agent Audit Trail records, if the journal keeps them.
+        This always raises on failure."""
+        return self.journal.close_aat_session(session_id or self._session_id)
+
     def _input_payload(self, value, details):
         if not self._store_input:
             body = json_bytes(_plain(value))

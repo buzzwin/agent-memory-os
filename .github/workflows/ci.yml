@@ -58,7 +58,7 @@ jobs:
         python -m pytest tests/test_memory.py -v --cov=agent_memory_sdk --cov-report=xml
 
     - name: Run event journal tests
-      run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py tests/test_memory_servers.py tests/test_agent_isolation.py tests/test_langchain_middleware.py tests/test_langgraph_and_callbacks.py tests/test_langgraph_agent_memory.py tests/test_openai_agents.py tests/test_api_clients.py tests/test_audit_chain.py tests/test_audit_trail.py tests/test_audit_integrations.py tests/test_openai_agents_audit.py tests/test_langsmith_link.py -v
+      run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py tests/test_memory_servers.py tests/test_agent_isolation.py tests/test_langchain_middleware.py tests/test_langgraph_and_callbacks.py tests/test_langgraph_agent_memory.py tests/test_openai_agents.py tests/test_api_clients.py tests/test_audit_chain.py tests/test_audit_trail.py tests/test_audit_integrations.py tests/test_openai_agents_audit.py tests/test_langsmith_link.py tests/test_aat.py -v
 
     - name: Run PostgreSQL store tests
       run: python -m pytest tests/test_postgresql_store.py tests/test_note_search.py -v

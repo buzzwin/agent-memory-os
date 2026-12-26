@@ -45,7 +45,7 @@ agent they run. Write to one person per company.
 | Week | Do | Aim for |
 | --- | --- | --- |
 | 1 | Run one agent with a live model. Pick 10 teams. Send the first messages. Publish the LinkedIn post. | 10 messages sent |
-| 2 | Follow up once. Hold calls. Publish the community post. | 4 calls |
+| 2 | Follow up once. Hold calls. Submit to Hacker News. | 4 calls |
 | 3 | Show the refund demo to teams that described the problem. Help them connect one agent. | 2 teams trying it |
 | 4 | Ask for a paid pilot. Decide what to do next. | 1 paid pilot agreed |
 
@@ -198,30 +198,23 @@ python -m examples.audit_trail_demo demo
 >
 > #AIAgents #OpenSource #Python
 
-### Developer communities
+### Hacker News
 
-Read each community's rules on self-promotion first, and stay to answer questions.
+Read the [Show HN rules](https://news.ycombinator.com/showhn.html) and the
+[guidelines](https://news.ycombinator.com/newsguidelines.html) first. Hacker News
+does not allow comments that AI wrote or edited, so write your introduction and
+every reply yourself. Do not ask anyone to upvote or comment.
 
-> **Title:** Show HN: An audit trail for Python AI agents that shows if records
-> were edited
->
-> I built this because agent logs are easy to change, and hard to follow back from
-> an answer to what caused it.
->
-> It records model calls, tool calls and human reviews to SQLite or PostgreSQL.
-> Entries are linked in a hash chain and can be signed with an Ed25519 key. You can
-> export them and check them offline.
->
-> You can delete an event's content, for example for a privacy request, and the
-> chain still checks out.
->
-> Limits: it can't show that the agent recorded the truth, and whoever holds the
-> signing key can sign anything. To notice missing entries at the end, you need to
-> keep a checkpoint somewhere else. The guide covers these.
->
-> I'd like to know what would make you trust, or not trust, a record like this.
->
-> https://github.com/buzzwin/agent-memory-os
+- **Title:** Show HN: An audit trail for Python AI agents that shows if records
+  were edited
+- **Link:** https://github.com/buzzwin/agent-memory-os
+
+Questions to answer in your own first comment:
+
+- What happened that made you build this?
+- What can someone try in two minutes?
+- What does it not do?
+- What do you want to learn from the people reading?
 
 ## Answers to common questions
 
