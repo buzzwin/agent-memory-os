@@ -92,7 +92,7 @@ This results in fragile systems and poor user experience.
 - **MemoryEntry** - Data model for individual memories
 - **MemoryType** - Enum for episodic, semantic, and temporal memory types
 - **SQLiteStore** - Persistent storage backend with full CRUD operations
-- **AuditTrail** - Records agent activity in a signed event journal that shows later changes, and links each step to its LangSmith trace. See the [audit trail guide](https://github.com/buzzwin/agent-memory-os/blob/main/docs/audit-trail.md)
+- **AuditTrail** - Records agent activity in a signed event journal that shows later changes, and links each step to its LangSmith trace. See the [audit trail guide](https://github.com/buzzwin/agent-memory-os/blob/main/docs/audit-trail.md). It can also keep [records in an IETF draft format](https://github.com/buzzwin/agent-memory-os/blob/main/docs/agent-audit-trail-draft.md) (experimental)
 - **Basic embedding generation** - Hash-based embeddings for demo purposes
 
 #### Memory Operations
