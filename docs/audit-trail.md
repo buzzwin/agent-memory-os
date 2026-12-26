@@ -185,6 +185,11 @@ It does not show:
 
 This helps with record keeping. It does not make a system compliant with any law.
 
+## Records other software can check
+
+The journal can also keep records in the format of an IETF Internet-Draft. See
+[Agent Audit Trail records](agent-audit-trail-draft.md).
+
 ## Removing content
 
 `redact_event` deletes an event's content and the random salt behind its hash.

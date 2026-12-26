@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The audit trail can also keep records in the format of the IETF Internet-Draft [draft-sharif-agent-audit-trail-09](https://datatracker.ietf.org/doc/html/draft-sharif-agent-audit-trail-09), with `aat=AATProfile(...)`. `agent-memory-audit aat-export` and `aat-verify` export and check them. This is experimental and does not cover the whole draft. See [what is not covered](docs/agent-audit-trail-draft.md#what-is-not-covered).
+
+### Changed
+
+- Turning these records on upgrades the journal, and older versions cannot open it afterwards. Other journals stay as they are.
+
 ## 2.3.0
 
 ### Added
