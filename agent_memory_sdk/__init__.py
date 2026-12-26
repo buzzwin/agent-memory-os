@@ -44,11 +44,12 @@ _OPTIONAL_EXPORTS = {
         ),
     ),
 }
-# Loaded on request like the core exports, but left out of __all__ because it
-# needs LangChain 1.1 or LangGraph 1.0.2. Importing it without that says what to install.
+# Loaded on request like the core exports, but left out of __all__ because each
+# needs an agent library. Importing one without its library says what to install.
 _ON_REQUEST = {
     "MemoryMiddleware": ".integrations.langchain.middleware",
     "AgentMemory": ".integrations.agent_memory",
+    "OpenAIAgentMemory": ".integrations.openai_agents",
 }
 __all__ = ["MemoryEntry", "MemoryType", *_CORE_EXPORTS]
 for _flag, (_, _names) in _OPTIONAL_EXPORTS.items():

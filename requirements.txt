@@ -10,6 +10,9 @@ langchain-classic>=1.0.0  # Older chains and AgentExecutor
 # LangGraph integration
 langgraph>=1.0.2
 
+# OpenAI Agents SDK integration
+openai-agents>=0.18.1
+
 # REST API dependencies
 fastapi>=0.104.0
 uvicorn[standard]>=0.24.0

@@ -97,6 +97,10 @@ This results in fragile systems and poor user experience.
 - ✅ **Memory search** - Ranked word search for relevant memories
 - ✅ **Timeline retrieval** - Get chronological history of agent activities
 
+#### OpenAI Agents SDK Integration
+
+- ✅ **OpenAIAgentMemory** - Notes across conversations, per agent or per user
+
 #### LangGraph Integration ✅ **NEW - COMPLETE**
 
 - ✅ **AgentMemory** - Notes across conversations for any graph, per agent or per user
@@ -237,6 +241,9 @@ agent-memory-os/
 │   │       └── app.js         # Web UI JavaScript
 │   └── integrations/          # Framework integrations
 │       ├── __init__.py
+│       ├── notes.py           # Save, search and prompt logic they share
+│       ├── agent_memory.py    # AgentMemory for LangGraph graphs
+│       ├── openai_agents.py   # OpenAIAgentMemory
 │       ├── langchain/         # LangChain integration
 │       │   ├── __init__.py
 │       │   ├── memory_chain.py        # MemoryChain class
@@ -502,6 +509,40 @@ Run `python examples/langgraph_agent_demo.py` for a demo that needs no API key.
 
 `MemoryGraph`, `MemoryNode` and `create_memory_tools` are also available, for one fixed agent ID. `MemoryNode` updates only the `memory_result` field, so declare that field in your state.
 
+### OpenAI Agents SDK Integration
+
+`OpenAIAgentMemory` adds notes that last across conversations to an OpenAI Agents SDK agent. It needs `openai-agents` 0.18.1 or later.
+
+```bash
+pip install "agentic-memory-os[openai-agents]"
+```
+
+```python
+from dataclasses import dataclass
+
+from agent_memory_sdk import MemoryManager, OpenAIAgentMemory
+from agents import Agent, Runner
+
+@dataclass
+class User:
+    user_id: str
+
+memory = OpenAIAgentMemory(MemoryManager(), agent_id=lambda run: run.context.user_id)
+agent = Agent(
+    name="Assistant",
+    instructions=memory.instructions("You are a helpful assistant."),
+    tools=memory.tools,
+)
+Runner.run_sync(agent, "I like green tea", context=User("ana"))
+```
+
+- **`memory.instructions(...)`** adds the notes that share words with the user's latest message. It takes text or an instructions function.
+- **`memory.tools`** lets the model save and search notes.
+- **`agent_id`** can be a fixed string when every user shares the same notes.
+- An SDK session keeps the messages of one conversation. These notes carry facts between conversations, so you can use both.
+
+Run `python examples/openai_agents_demo.py` for a demo that needs no API key.
+
 ### MCP (Model Context Protocol) Integration
 
 Agent Memory OS provides a complete MCP server implementation that allows AI assistants like Claude Desktop to access and manage memories through the standardized Model Context Protocol.
@@ -614,6 +655,9 @@ python examples/langchain_memory_demo.py
 python examples/langgraph_agent_demo.py
 python examples/langgraph_memory_demo.py
 
+# OpenAI Agents SDK demo
+python examples/openai_agents_demo.py
+
 # MCP server demo (for Claude Desktop integration)
 python examples/mcp_server_demo.py
 
@@ -673,7 +717,7 @@ python -m pytest tests/ -v
 
 ## 🔗 Status
 
-🚀 **MVP Complete** — Memory works with SQLite and PostgreSQL storage, ranked word search, LangChain, LangGraph, MCP and REST API integrations, and persists across sessions.
+🚀 **MVP Complete** — Memory works with SQLite and PostgreSQL storage, ranked word search, LangChain, LangGraph, OpenAI Agents SDK, MCP and REST API integrations, and persists across sessions.
 
 **Current Capabilities:**
 

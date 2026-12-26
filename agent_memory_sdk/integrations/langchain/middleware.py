@@ -15,7 +15,8 @@ except ImportError as error:
 from langchain_core.messages import SystemMessage
 
 from ...memory import MemoryManager
-from ..agent_memory import INSTRUCTIONS, AgentMemory
+from ..agent_memory import AgentMemory
+from ..notes import INSTRUCTIONS
 
 
 class MemoryMiddleware(AgentMiddleware):

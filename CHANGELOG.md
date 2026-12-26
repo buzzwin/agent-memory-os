@@ -6,6 +6,7 @@
 
 - `MemoryMiddleware` gives agents built with LangChain's `create_agent` notes that last across conversations. It needs LangChain 1.1 or later.
 - `AgentMemory` does the same for any LangGraph graph, through a prompt helper and two tools. Notes can be kept apart per user.
+- `OpenAIAgentMemory` does the same for the OpenAI Agents SDK. It needs `openai-agents` 0.18.1 or later, which the new `openai-agents` extra installs.
 - Note search ranks notes by the words they share with the query, on SQLite and PostgreSQL. It used to need the exact phrase on SQLite and every word on PostgreSQL. It matches words, not meaning.
 
 ### Changed

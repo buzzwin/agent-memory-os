@@ -25,6 +25,7 @@ extras_require = {
         "langchain-classic>=1.0.0",
     ],
     "langgraph": legacy + ["langgraph>=1.0.2"],
+    "openai-agents": legacy + ["openai-agents>=0.18.1"],
     "pinecone": legacy + ["pinecone>=7.0.0"],
     "postgresql": postgresql + legacy,
     "api": legacy
