@@ -2,8 +2,10 @@
 
 import sqlite3
 
+from .chain import CHAIN_SCHEMA, SQLITE_CHAIN_TRIGGERS
+
 APPLICATION_ID = 0x414D4F53
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 INITIAL_SCHEMA = (
     """CREATE TABLE journal_events (
@@ -106,7 +108,7 @@ def migrate(connection):
             raise
         connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
         version = 1
-    elif application_id != APPLICATION_ID or version != 1:
+    elif application_id != APPLICATION_ID or version not in (1, 2):
         raise ValueError(
             "expected an empty SQLite file or a supported journal database"
         )
@@ -114,4 +116,6 @@ def migrate(connection):
     if version == 1:
         for statement in PROJECTION_SCHEMA:
             connection.execute(statement)
+    for statement in (*CHAIN_SCHEMA, *SQLITE_CHAIN_TRIGGERS):
+        connection.execute(statement)
     connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")

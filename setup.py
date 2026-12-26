@@ -17,6 +17,7 @@ long_description = (ROOT / "README.md").read_text(encoding="utf-8")
 legacy = ["numpy>=1.21.0", "python-dotenv>=1.0.0"]
 postgresql = ["psycopg2-binary>=2.9.0"]
 extras_require = {
+    "audit": ["cryptography>=42"],
     "journal": postgresql,
     "legacy": legacy,
     "langchain": legacy
@@ -83,7 +84,7 @@ setup(
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",
         "Intended Audience :: Science/Research",
-        "License :: OSI Approved :: MIT License",
+        "License :: OSI Approved :: Apache Software License",
         "Operating System :: OS Independent",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.8",
@@ -109,6 +110,7 @@ setup(
     entry_points={
         "console_scripts": [
             "agent-memory-api=agent_memory_sdk.api.server:main",
+            "agent-memory-audit=agent_memory_sdk.events.cli:main",
             "agent-memory-mcp=agent_memory_sdk.integrations.mcp.memory_mcp_server:main",
             "agent-memory-test=run_tests:main",
         ],
