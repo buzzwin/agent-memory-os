@@ -26,6 +26,7 @@ extras_require = {
     ],
     "langgraph": legacy + ["langgraph>=1.0.2"],
     "openai-agents": legacy + ["openai-agents>=0.18.1"],
+    "claude-agent-sdk": legacy + ["claude-agent-sdk>=0.2.101"],
     "crewai": legacy + ["crewai>=1.12.2"],
     "pinecone": legacy + ["pinecone>=7.0.0"],
     "postgresql": postgresql + legacy,
@@ -43,8 +44,9 @@ extras_require["all"] = sorted(
     {
         dep
         for name, deps in extras_require.items()
-        # CrewAI needs older openai and mcp packages than the others allow.
-        if name != "crewai"
+        # CrewAI needs older openai and mcp packages than the others allow, and
+        # the Claude Agent SDK is large because it includes Claude Code.
+        if name not in ("crewai", "claude-agent-sdk")
         for dep in deps
     }
 )

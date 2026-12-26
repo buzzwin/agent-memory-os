@@ -96,6 +96,10 @@ This results in fragile systems and poor user experience.
 - ✅ **Memory search** - Ranked word search for relevant memories
 - ✅ **Timeline retrieval** - Get chronological history of agent activities
 
+#### Claude Agent SDK Integration
+
+- ✅ **ClaudeAgentMemory** - Notes across conversations, per agent or per user
+
 #### CrewAI Integration
 
 - ✅ **CrewAIMemory** - Notes across runs, per crew, agent or user
@@ -244,6 +248,7 @@ agent-memory-os/
 │       ├── agent_memory.py    # AgentMemory for LangGraph graphs
 │       ├── openai_agents.py   # OpenAIAgentMemory
 │       ├── crewai.py          # CrewAIMemory
+│       ├── claude_agent.py    # ClaudeAgentMemory
 │       ├── langchain/         # LangChain integration
 │       │   ├── __init__.py
 │       │   ├── memory_chain.py        # MemoryChain class
@@ -570,6 +575,38 @@ Crew(agents=[host], tasks=[task], memory=memory).kickoff()
 
 Run `python examples/crewai_agent_demo.py` for a demo that needs no API key.
 
+### Claude Agent SDK Integration
+
+`ClaudeAgentMemory` adds notes that last across conversations to a Claude Agent SDK agent. It needs `claude-agent-sdk` 0.2.101 or later.
+
+```bash
+pip install "agentic-memory-os[claude-agent-sdk]"
+```
+
+```python
+import asyncio
+
+from agent_memory_sdk import ClaudeAgentMemory, MemoryManager
+from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+
+memory = ClaudeAgentMemory(MemoryManager(), agent_id="ana")
+options = memory.add_to(ClaudeAgentOptions(system_prompt="Be brief."))
+
+async def main():
+    async for message in query(prompt="I like green tea", options=options):
+        if isinstance(message, ResultMessage):
+            print(message.result)
+
+asyncio.run(main())
+```
+
+- **`memory.add_to(options)`** returns a copy of your options with memory added. Your own tools, hooks and MCP servers are kept.
+- Notes that share words with each user message are added beside it, and Claude gets tools to save and search notes. The tools run without a permission prompt.
+- For notes per user, make one `ClaudeAgentMemory` per user with that user's ID.
+- The `all` extra leaves it out, because the SDK is a large download that includes Claude Code.
+
+`examples/claude_agent_demo.py` calls Claude, so it needs an API key or a Claude Code sign-in.
+
 ### MCP (Model Context Protocol) Integration
 
 Agent Memory OS provides a complete MCP server implementation that allows AI assistants like Claude Desktop to access and manage memories through the standardized Model Context Protocol.
@@ -688,6 +725,9 @@ python examples/openai_agents_demo.py
 # CrewAI demo
 python examples/crewai_agent_demo.py
 
+# Claude Agent SDK demo (calls Claude)
+python examples/claude_agent_demo.py
+
 # MCP server demo (for Claude Desktop integration)
 python examples/mcp_server_demo.py
 
@@ -747,7 +787,7 @@ python -m pytest tests/ -v
 
 ## 🔗 Status
 
-🚀 **MVP Complete** — Memory works with SQLite and PostgreSQL storage, ranked word search, LangChain, LangGraph, OpenAI Agents SDK, CrewAI, MCP and REST API integrations, and persists across sessions.
+🚀 **MVP Complete** — Memory works with SQLite and PostgreSQL storage, ranked word search, LangChain, LangGraph, OpenAI Agents SDK, CrewAI, Claude Agent SDK, MCP and REST API integrations, and persists across sessions.
 
 **Current Capabilities:**
 
@@ -787,7 +827,8 @@ python -m pip install 'agentic-memory-os[journal] @ git+https://github.com/buzzw
 `[journal]` adds the PostgreSQL driver to the base install, which requires
 Pydantic. For SQLite only, omit the extra. Use `[legacy]` for the existing
 `MemoryManager`, `[api]` or `[mcp]` for server integrations, or `[all]` for
-all runtime integrations except CrewAI. See the [PyPI release guide](PYPI_DISTRIBUTION.md).
+all runtime integrations except CrewAI
+and the Claude Agent SDK. See the [PyPI release guide](PYPI_DISTRIBUTION.md).
 
 The opt-in `agent_memory_sdk.events` SDK records durable agent experiences
 and retrieves them with full-text, timeline, correlation, and causal queries.

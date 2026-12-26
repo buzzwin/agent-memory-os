@@ -51,6 +51,7 @@ _ON_REQUEST = {
     "AgentMemory": ".integrations.agent_memory",
     "OpenAIAgentMemory": ".integrations.openai_agents",
     "CrewAIMemory": ".integrations.crewai",
+    "ClaudeAgentMemory": ".integrations.claude_agent",
 }
 __all__ = ["MemoryEntry", "MemoryType", *_CORE_EXPORTS]
 for _flag, (_, _names) in _OPTIONAL_EXPORTS.items():
