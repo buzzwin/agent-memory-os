@@ -9,6 +9,18 @@ from itertools import islice
 from time import monotonic
 from typing import Any, ContextManager, Iterable, List, Optional, Tuple
 
+from .chain import (
+    GENESIS,
+    ChainProblem,
+    ChainRecord,
+    ChainReport,
+    Checkpoint,
+    content_hash,
+    new_salt,
+    parse_entry,
+    seal,
+    verify_records,
+)
 from .migrations import migrate
 from .models import (
     EventCursor,
@@ -23,6 +35,7 @@ from .models import (
 
 MAX_EVENT_BYTES = 64 * 1024
 MAX_BATCH_SIZE = 100
+CHAIN_PAGE_SIZE = 500
 
 
 class EventConflict(ValueError):
@@ -39,11 +52,46 @@ def _identifier(value: str) -> str:
     return value
 
 
+def _kinds(records):
+    """Pair each readable entry with its kind."""
+    for record in records:
+        try:
+            yield record, parse_entry(record).get("kind")
+        except ValueError:
+            yield record, None
+
+
+def _columns_match(row, record) -> bool:
+    """Queries use the columns, so they must agree with the chained entry."""
+    try:
+        entry = parse_entry(record)
+        body = json.loads(record.body) if record.body is not None else None
+    except ValueError:
+        return False
+    if entry.get("kind") != row["kind"] or entry.get("number") != row["number"]:
+        return False
+    names = ["event_id", "position"]
+    if row["kind"] == "event":
+        names += ["stream_id", "sequence"]
+    if any(entry.get(name) != row[name] for name in names):
+        return False
+    if body is None:
+        return True
+    columns = ("session_id", "event_type", "correlation_id", "causation_id")
+    return (
+        all(body.get(name) == row[name] for name in columns)
+        and body.get("stream_id") == row["c_stream"]
+        and time_key(datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00")))
+        == row["timestamp"]
+    )
+
+
 class SQLJournal:
     """Shared structured queries and persistence for relational journals."""
 
     _scope: Tuple[str, str]
     _may_redact: bool
+    _signer: Any = None
     _text_match = "journal_search MATCH ?"
 
     def _transaction(self, *, write: bool = False) -> ContextManager[Any]:
@@ -125,7 +173,155 @@ class SQLJournal:
             "INSERT INTO journal_search(rowid, body) VALUES (?, ?)",
             (row_id, json_bytes(event.payload).decode("utf-8")),
         )
+        salt = new_salt()
+        connection.execute("INSERT INTO journal_salts VALUES (?, ?)", (row_id, salt))
+        self._extend_chain(
+            connection,
+            row_id,
+            "event",
+            event_id=event.event_id,
+            position=position,
+            stream_id=event.stream_id,
+            sequence=sequence,
+            content_hash=content_hash(salt, body),
+            recorded_at=time_key(datetime.now(timezone.utc)),
+        )
         return self._record({"position": position, "sequence": sequence, "body": body})
+
+    def _extend_chain(self, connection, row_id, kind, **fields):
+        head = self._chain_head(connection)
+        number = head.number + 1 if head else 1
+        entry, digest, signature = seal(
+            {
+                "kind": kind,
+                "tenant_id": self._scope[0],
+                "agent_id": self._scope[1],
+                **fields,
+            },
+            number,
+            head.hash if head else GENESIS,
+            self._signer,
+        )
+        connection.execute(
+            "INSERT INTO journal_chain VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (*self._scope, number, row_id, kind, entry, digest, signature),
+        )
+
+    def _chain_head(self, connection) -> Optional[Checkpoint]:
+        row = connection.execute(
+            """SELECT number, hash FROM journal_chain
+               WHERE tenant_id = ? AND agent_id = ? ORDER BY number DESC LIMIT 1""",
+            self._scope,
+        ).fetchone()
+        return Checkpoint(row["number"], row["hash"]) if row else None
+
+    def checkpoint(self) -> Optional[Checkpoint]:
+        """Return the newest chain entry, to store away from this journal."""
+        with self._transaction() as connection:
+            return self._chain_head(connection)
+
+    def chain_records(self) -> List[ChainRecord]:
+        """Return the whole chain, with the content that has not been removed."""
+        return self._read_chain()[0]
+
+    def verify_chain(
+        self, *, trusted_keys=None, checkpoint: Optional[Checkpoint] = None
+    ) -> ChainReport:
+        """Check that no recorded event was changed, dropped or reordered.
+
+        Events recorded before the journal had a chain are counted in
+        `unchained`. Nothing can be shown about those.
+        """
+        records, unchained, problems = self._read_chain()
+        report = verify_records(
+            records,
+            scope=self._scope,
+            trusted_keys=trusted_keys,
+            checkpoint=checkpoint,
+            unchained=unchained,
+        )
+        report.problems.extend(problems)
+        return report
+
+    def _read_chain(self):
+        records: List[ChainRecord] = []
+        problems: List[ChainProblem] = []
+        first_position = None
+        after = 0
+        while True:
+            with self._transaction() as connection:
+                rows = connection.execute(
+                    """SELECT h.number, h.kind, h.entry, h.hash, h.signature,
+                              s.salt, c.body, e.event_id, e.stream_id, e.sequence,
+                              e.position, c.timestamp, c.session_id, c.event_type,
+                              c.correlation_id, c.causation_id, c.stream_id AS c_stream
+                       FROM journal_chain AS h
+                       LEFT JOIN journal_events AS e ON e.row_id = h.row_id
+                       LEFT JOIN journal_content AS c ON c.row_id = h.row_id
+                       LEFT JOIN journal_salts AS s ON s.row_id = h.row_id
+                       WHERE h.tenant_id = ? AND h.agent_id = ? AND h.number > ?
+                       ORDER BY h.number LIMIT ?""",
+                    (*self._scope, after, CHAIN_PAGE_SIZE),
+                ).fetchall()
+            for row in rows:
+                has_content = row["kind"] == "event" and row["body"] is not None
+                record = ChainRecord(
+                    entry=row["entry"],
+                    hash=row["hash"],
+                    signature=row["signature"],
+                    salt=row["salt"] if has_content else None,
+                    body=row["body"] if has_content else None,
+                )
+                records.append(record)
+                if not _columns_match(row, record):
+                    problems.append(
+                        ChainProblem(
+                            row["number"],
+                            "The stored columns do not match the recorded event.",
+                        )
+                    )
+                if row["kind"] == "event" and first_position is None:
+                    first_position = row["position"]
+            if len(rows) < CHAIN_PAGE_SIZE:
+                break
+            after = rows[-1]["number"]
+
+        # Content removed while the pages were read is no longer this handle's
+        # to return.
+        removed = {
+            json.loads(record.entry).get("position")
+            for record, kind in _kinds(records)
+            if kind == "removal"
+        }
+        records = [
+            (
+                ChainRecord(record.entry, record.hash, record.signature)
+                if kind == "event"
+                and json.loads(record.entry).get("position") in removed
+                else record
+            )
+            for record, kind in _kinds(records)
+        ]
+        with self._transaction() as connection:
+            loose = connection.execute(
+                """SELECT e.position, e.event_id FROM journal_events AS e
+                   LEFT JOIN journal_chain AS h
+                     ON h.row_id = e.row_id AND h.kind = 'event'
+                   WHERE e.tenant_id = ? AND e.agent_id = ? AND h.row_id IS NULL
+                   ORDER BY e.position""",
+                self._scope,
+            ).fetchall()
+        unchained = 0
+        for row in loose:
+            if first_position is not None and row["position"] > first_position:
+                problems.append(
+                    ChainProblem(
+                        0, f"Event {row['event_id']!r} was added outside the chain."
+                    )
+                )
+            else:
+                unchained += 1
+        return records, unchained, problems
 
     def _find(self, connection, event_id):
         return connection.execute(
@@ -259,9 +455,20 @@ class SQLJournal:
             row = self._find(connection, event_id)
             if row is None or row["body"] is None:
                 return False
+            removed_at = time_key(datetime.now(timezone.utc))
             connection.execute(
                 "INSERT INTO journal_redactions VALUES (?, ?, ?, ?)",
-                (row["row_id"], actor, reason, time_key(datetime.now(timezone.utc))),
+                (row["row_id"], actor, reason, removed_at),
+            )
+            self._extend_chain(
+                connection,
+                row["row_id"],
+                "removal",
+                event_id=event_id,
+                position=row["position"],
+                actor=actor,
+                reason=reason,
+                recorded_at=removed_at,
             )
             connection.execute(
                 "DELETE FROM journal_content WHERE row_id = ?", (row["row_id"],)
@@ -273,13 +480,20 @@ class SQLiteEventJournal(SQLJournal):
     """Open a durable journal for one application-authorized tenant and agent."""
 
     def __init__(
-        self, path, *, tenant_id: str, agent_id: str, may_redact: bool = False
+        self,
+        path,
+        *,
+        tenant_id: str,
+        agent_id: str,
+        may_redact: bool = False,
+        signer=None,
     ):
         self._path = str(path)
         if self._path in ("", ":memory:"):
             raise ValueError("a durable journal file is required")
         self._scope = (_identifier(tenant_id), _identifier(agent_id))
         self._may_redact = may_redact
+        self._signer = signer
         with self._transaction(write=True) as connection:
             migrate(connection)
 

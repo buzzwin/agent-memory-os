@@ -3,6 +3,7 @@
 from contextlib import closing, contextmanager
 import json
 
+from .chain import CHAIN_SCHEMA
 from .journal import QueryBudgetExceeded, SQLJournal, _identifier
 from .migrations import INITIAL_SCHEMA, PROJECTION_SCHEMA
 
@@ -43,6 +44,19 @@ def _schema_sql():
              FOR EACH ROW EXECUTE FUNCTION journal_check_redaction()"""
 
 
+def _chain_sql():
+    for statement in CHAIN_SCHEMA:
+        yield statement.replace("INTEGER", "BIGINT")
+    for table, operations in (
+        ("journal_chain", "UPDATE OR DELETE"),
+        ("journal_salts", "UPDATE"),
+    ):
+        yield f"""CREATE TRIGGER immutable BEFORE {operations} ON {table}
+                  FOR EACH ROW EXECUTE FUNCTION journal_immutable()"""
+    yield """CREATE TRIGGER governed_delete BEFORE DELETE ON journal_salts
+             FOR EACH ROW EXECUTE FUNCTION journal_check_redaction()"""
+
+
 class _Connection:
     def __init__(self, cursor):
         self.cursor = cursor
@@ -58,7 +72,13 @@ class PostgreSQLEventJournal(SQLJournal):
     _text_match = "journal_search.terms @@ plainto_tsquery('pg_catalog.simple', ?)"
 
     def __init__(
-        self, dsn: str, *, tenant_id: str, agent_id: str, may_redact: bool = False
+        self,
+        dsn: str,
+        *,
+        tenant_id: str,
+        agent_id: str,
+        may_redact: bool = False,
+        signer=None,
     ):
         import psycopg2
 
@@ -66,6 +86,7 @@ class PostgreSQLEventJournal(SQLJournal):
         self._dsn = dsn
         self._scope = (_identifier(tenant_id), _identifier(agent_id))
         self._may_redact = may_redact
+        self._signer = signer
         with self._transaction(write=True, migrate=True) as connection:
             connection.execute("SELECT pg_advisory_xact_lock(1095585619)")
             connection.execute("CREATE SCHEMA IF NOT EXISTS agent_memory_journal")
@@ -78,7 +99,12 @@ class PostgreSQLEventJournal(SQLJournal):
                 for statement in _schema_sql():
                     connection.execute(statement)
                 connection.execute("INSERT INTO journal_migration VALUES (TRUE, 1)")
-            elif row["version"] != 1:
+                row = {"version": 1}
+            if row["version"] == 1:
+                for statement in _chain_sql():
+                    connection.execute(statement)
+                connection.execute("UPDATE journal_migration SET version = 2")
+            elif row["version"] != 2:
                 raise ValueError("unsupported PostgreSQL journal schema")
 
     @contextmanager

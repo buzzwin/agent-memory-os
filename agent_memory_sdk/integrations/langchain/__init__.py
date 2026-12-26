@@ -2,13 +2,15 @@
 LangChain integration for Agent Memory OS
 
 MemoryMiddleware adds long-term memory to agents built with create_agent, and
-needs LangChain 1.1 or later. The other classes extend LangChain's older chains
+needs LangChain 1.1 or later. AuditCallbackHandler records what agents and
+graphs do. The other classes extend LangChain's older chains
 and AgentExecutor, which LangChain 1.0 moved to the langchain-classic package.
 """
 
 from importlib import import_module
 
 _EXPORTS = {
+    "AuditCallbackHandler": ".audit",
     "MemoryMiddleware": ".middleware",
     "MemoryChain": ".memory_chain",
     "MemoryTool": ".memory_tool",

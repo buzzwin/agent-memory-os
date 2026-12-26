@@ -28,3 +28,8 @@ forensic erasure. SQL projection documents are removed in the same transaction a
 Legacy semantic stores are independently managed. If an adapter supplies
 source IDs, hybrid retrieval suppresses memories with missing sources, but
 deleting a separate legacy copy requires its own governance workflow.
+
+The hash chain shows later edits, but only to a reader who checks it. Sign it,
+keep the signing key away from database administrators, and store checkpoints
+elsewhere. The [audit trail guide](../audit-trail.md) lists what a check cannot
+show. Exports hold the same content as the journal and need the same protection.

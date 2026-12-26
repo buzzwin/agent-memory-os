@@ -843,6 +843,10 @@ Bind each handle to the authenticated tenant and agent in your application.
 Opening a fresh file applies the journal schema automatically. Existing users
 can introduce explicit new event capture alongside their memory store.
 
+The [audit trail guide](docs/audit-trail.md) shows how to record OpenAI,
+LangChain and LangGraph agents, sign the records, and check whether anyone
+changed them. Try it with `python -m examples.audit_trail_demo`.
+
 See the [architecture](ARCHITECTURE.md), [journal contract](docs/specifications/event-journal.md),
 [security guidance](docs/security/event-journal.md), and [roadmap](ROADMAP.md).
 

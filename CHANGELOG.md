@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The event journal links its entries in a hash chain, on SQLite and PostgreSQL. `verify_chain` finds events that were changed, dropped, reordered or added around the chain. Removing an event's content keeps the chain complete.
+- Entries can be signed with an Ed25519 key, and keys can be rotated. This needs the new `audit` extra.
+- `AuditTrail` records inputs, answers, tool calls, policy checks and human reviews. It can mask personal data, and by default stops an agent whose steps cannot be saved.
+- `audit_openai` records calls made with an OpenAI client. `AuditCallbackHandler` records LangChain and LangGraph agents.
+- `agent-memory-audit` makes keys, exports a journal and checks an export offline, with an HTML or JSON report. See the [audit trail guide](docs/audit-trail.md).
+
+### Changed
+
+- Opening a journal upgrades it, and older versions cannot open it afterwards. Events saved before the upgrade are not covered by the chain.
+
+### Fixed
+
+- The package metadata says Apache 2.0, like the `LICENSE` file. It said MIT.
+
 ## 2.1.0
 
 ### Added
