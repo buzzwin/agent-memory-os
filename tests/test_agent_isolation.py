@@ -64,7 +64,7 @@ def test_langgraph_state_stays_with_the_agent(manager):
 
 
 def test_langchain_searches_stay_with_the_agent(manager):
-    pytest.importorskip("langchain")
+    pytest.importorskip("langchain_community")  # brings the older chains
     from agent_memory_sdk.integrations.langchain import (
         MemoryAwareAgent,
         MemoryChain,

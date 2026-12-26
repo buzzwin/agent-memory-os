@@ -87,6 +87,7 @@ This results in fragile systems and poor user experience.
 
 #### LangChain Integration ✅ **COMPLETE**
 
+- ✅ **MemoryMiddleware** - Notes across conversations for `create_agent` agents (LangChain 1.1+)
 - ✅ **MemoryChain** - LangChain chain with automatic memory storage and retrieval
 - ✅ **MemoryTool** - LangChain tool for agents to store facts and search memories
 - ✅ **MemoryCallbackHandler** - Automatic memory storage during chain/agent execution
@@ -261,7 +262,8 @@ agent-memory-os/
 │           └── memory_mcp_server.py   # MCP server implementation
 ├── examples/                  # Integration examples
 │   ├── crewai_memory_demo.py  # CrewAI integration demo
-│   ├── langchain_memory_demo.py # LangChain integration demo
+│   ├── langchain_agent_demo.py  # LangChain create_agent demo
+│   ├── langchain_memory_demo.py # Older LangChain chains demo
 │   ├── langgraph_memory_demo.py # LangGraph integration demo
 │   ├── mcp_server_demo.py     # MCP server demo
 │   ├── api_demo.py            # REST API demo (HTTP, client, async)
@@ -458,24 +460,42 @@ python examples/pinecone_memory_demo.py
 
 ### LangChain Integration
 
+`MemoryMiddleware` gives an agent built with `create_agent` notes that last across conversations. It needs LangChain 1.1 or later.
+
 ```python
-from agent_memory_sdk import MemoryChain, MemoryManager
-from langchain_community.llms import OpenAI
+from agent_memory_sdk import MemoryManager, MemoryMiddleware
+from langchain.agents import create_agent
 
-# Initialize memory manager
-memory_manager = MemoryManager()
-
-# Create memory-aware chain
-memory_chain = MemoryChain(
-    memory_manager=memory_manager,
-    llm=OpenAI(),
-    agent_id="my_agent"
+agent = create_agent(
+    "openai:gpt-5.5",
+    middleware=[MemoryMiddleware(MemoryManager(), agent_id="assistant")],
 )
-
-# Use with memory persistence
-result = memory_chain.invoke({"input": "What do you remember about me?"})
-print(result["output"])
+agent.invoke({"messages": [("user", "I like my editor dark")]})
 ```
+
+- **Recall:** notes that share words with the user's latest message are added to the system prompt. They are not written to the conversation.
+- **Tools:** the agent gets `save_memory` and `search_memory`, and decides what is worth saving.
+
+To keep notes apart per user, pass a function of the runtime instead of a fixed ID:
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class User:
+    user_id: str
+
+agent = create_agent(
+    "openai:gpt-5.5",
+    middleware=[MemoryMiddleware(MemoryManager(), agent_id=lambda runtime: runtime.context.user_id)],
+    context_schema=User,
+)
+agent.invoke({"messages": [("user", "Hello")]}, context=User("ana"))
+```
+
+Middleware works alongside a LangGraph checkpointer, which keeps the messages of one conversation. Run `python examples/langchain_agent_demo.py` for a demo that needs no API key.
+
+`MemoryChain`, `MemoryTool`, `MemoryCallbackHandler` and `MemoryAwareAgent` still work with LangChain's older chains and `AgentExecutor`. LangChain 1.0 moved those to the `langchain-classic` package.
 
 ### LangGraph Integration
 
@@ -669,6 +689,9 @@ python examples/mcp_server_demo.py --stdio
 python examples/crewai_memory_demo.py
 
 # LangChain integration demo
+python examples/langchain_agent_demo.py
+
+# Older LangChain chains and AgentExecutor
 python examples/langchain_memory_demo.py
 
 # LangGraph integration demo
