@@ -99,6 +99,7 @@ This results in fragile systems and poor user experience.
 
 #### LangGraph Integration ✅ **NEW - COMPLETE**
 
+- ✅ **AgentMemory** - Notes across conversations for any graph, per agent or per user
 - ✅ **MemoryGraph** - Complete memory-aware LangGraph workflow wrapper
 - ✅ **MemoryState** - State class with memory capabilities for LangGraph
 - ✅ **MemoryNode** - Node that provides memory operations in workflows
@@ -459,77 +460,47 @@ Middleware works alongside a LangGraph checkpointer, which keeps the messages of
 
 ### LangGraph Integration
 
-```python
-from agent_memory_sdk import MemoryGraph, MemoryManager
-from langgraph.graph import StateGraph, END
-
-# Initialize memory manager
-memory_manager = MemoryManager()
-
-# Create memory-aware graph
-memory_graph = MemoryGraph(
-    memory_manager=memory_manager,
-    agent_id="my_agent",
-    session_id="session_1"
-)
-
-# Create a simple graph
-graph = memory_graph.create_graph()
-
-# Add a processing node
-def process_input(state):
-    input_text = state.get("input", "")
-    memory_graph.memory_manager.add_memory(
-        content=f"Processed: {input_text}",
-        memory_type=MemoryType.EPISODIC,
-        agent_id=memory_graph.agent_id,
-        session_id=memory_graph.session_id
-    )
-    return {"output": f"Processed: {input_text}"}
-
-graph.add_node("process", process_input)
-graph.set_entry_point("process")
-graph.add_edge("process", END)
-
-# Compile and run
-compiled_graph = graph.compile()
-result = compiled_graph.invoke({"input": "Hello, this is my first memory!"})
-```
-
-### Memory Tools in LangGraph
+`AgentMemory` adds notes that last across conversations to any LangGraph graph. It needs LangGraph 1.0.2 or later.
 
 ```python
-from agent_memory_sdk import create_memory_tools, MemoryManager
-from langgraph.prebuilt import ToolNode
-from langchain_core.messages import HumanMessage, AIMessage
-import uuid
+from dataclasses import dataclass
 
-# Create memory tools
-memory_tools = create_memory_tools(
-    memory_manager=MemoryManager(),
-    agent_id="my_agent"
-)
+from agent_memory_sdk import AgentMemory, MemoryManager
+from langchain.chat_models import init_chat_model
+from langchain_core.messages import SystemMessage
+from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.runtime import Runtime
 
-# Create tool node
-tool_node = ToolNode(memory_tools)
+@dataclass
+class User:
+    user_id: str
 
-# Use with proper message format
-tool_call = {
-    "name": "store_memory",
-    "args": {"content": "I learned something new", "memory_type": "semantic"},
-    "id": str(uuid.uuid4()),
-    "type": "tool_call"
-}
+memory = AgentMemory(MemoryManager(), agent_id=lambda runtime: runtime.context.user_id)
+model = init_chat_model("openai:gpt-5.5").bind_tools(memory.tools)
 
-state = {
-    "messages": [
-        HumanMessage(content="Store a memory"),
-        AIMessage(content="", tool_calls=[tool_call])
-    ]
-}
+def chat(state: MessagesState, runtime: Runtime[User]):
+    system = SystemMessage(memory.prompt(state["messages"], runtime))
+    return {"messages": [model.invoke([system, *state["messages"]])]}
 
-result = tool_node.invoke(state)
+graph = StateGraph(MessagesState, context_schema=User)
+graph.add_node("chat", chat)
+graph.add_node("tools", ToolNode(memory.tools))
+graph.add_edge(START, "chat")
+graph.add_conditional_edges("chat", tools_condition)
+graph.add_edge("tools", "chat")
+agent = graph.compile()
+
+agent.invoke({"messages": [("user", "I like green tea")]}, context=User("ana"))
 ```
+
+- **`memory.prompt(...)`** returns instructions plus the notes that share words with the user's latest message. In an async node, use `await memory.aprompt(...)`.
+- **`memory.tools`** lets the model save and search notes.
+- **`agent_id`** can be a fixed string when every user shares the same notes.
+
+Run `python examples/langgraph_agent_demo.py` for a demo that needs no API key.
+
+`MemoryGraph`, `MemoryNode` and `create_memory_tools` are also available, for one fixed agent ID. `MemoryNode` updates only the `memory_result` field, so declare that field in your state.
 
 ### MCP (Model Context Protocol) Integration
 
@@ -640,6 +611,7 @@ python examples/langchain_agent_demo.py
 python examples/langchain_memory_demo.py
 
 # LangGraph integration demo
+python examples/langgraph_agent_demo.py
 python examples/langgraph_memory_demo.py
 
 # MCP server demo (for Claude Desktop integration)

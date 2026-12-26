@@ -36,6 +36,10 @@ class MemoryToolNode:
             agent_id: Unique identifier for this agent/workflow
             session_id: Session identifier (auto-generated if not provided)
         """
+        if not isinstance(agent_id, str) or not agent_id:
+            raise ValueError(
+                "agent_id must be a non-empty string. For an ID per user, use AgentMemory."
+            )
         self.memory_manager = memory_manager
         self.agent_id = agent_id
         self.session_id = (

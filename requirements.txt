@@ -8,7 +8,7 @@ langchain>=1.1.0
 langchain-classic>=1.0.0  # Older chains and AgentExecutor
 
 # LangGraph integration
-langgraph>=1.0.0
+langgraph>=1.0.2
 
 # REST API dependencies
 fastapi>=0.104.0

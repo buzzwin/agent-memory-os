@@ -4,6 +4,7 @@ Memory Graph for LangGraph Integration
 Provides a complete memory-aware LangGraph workflow wrapper.
 """
 
+import warnings
 from typing import (
     Annotated,
     Any,
@@ -70,7 +71,8 @@ class MemoryGraph:
             memory_manager: Memory manager instance
             agent_id: Unique identifier for this agent/workflow
             session_id: Session identifier (auto-generated if not provided)
-            checkpoint_dir: Directory for LangGraph checkpoints
+            checkpoint_dir: Deprecated. Checkpoints were only ever kept in
+                memory. Pass a checkpointer to compile_graph instead.
         """
         self.memory_manager = memory_manager
         self.agent_id = agent_id
@@ -78,6 +80,14 @@ class MemoryGraph:
             session_id or f"session_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         )
         self.checkpoint_dir = checkpoint_dir
+        if checkpoint_dir:
+            warnings.warn(
+                "checkpoint_dir keeps checkpoints in memory and writes no files. "
+                "Pass a checkpointer to compile_graph instead, such as SqliteSaver "
+                "from langgraph-checkpoint-sqlite.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
         self.state_class: Any = _state_schema({})
         self.state_defaults: Dict[str, Any] = {}
@@ -195,6 +205,10 @@ class MemoryGraph:
         """Enhance input with relevant memory context."""
         # Search for relevant memories
         query = input_data.get("input", "")
+        if not query:
+            messages = add_messages([], input_data.get("messages") or [])
+            users = [m.text for m in messages if m.type == "human"]
+            query = users[-1] if users else ""
         if query:
             relevant_memories = self.memory_manager.search_memory(
                 agent_id=self.agent_id, query=query, limit=3
