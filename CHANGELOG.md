@@ -7,6 +7,7 @@
 - `MemoryMiddleware` gives agents built with LangChain's `create_agent` notes that last across conversations. It needs LangChain 1.1 or later.
 - `AgentMemory` does the same for any LangGraph graph, through a prompt helper and two tools. Notes can be kept apart per user.
 - `OpenAIAgentMemory` does the same for the OpenAI Agents SDK. It needs `openai-agents` 0.18.1 or later, which the new `openai-agents` extra installs.
+- `CrewAIMemory` keeps notes in the `memory` setting of a CrewAI crew or agent, without an embedding model. It needs CrewAI 1.12.2 or later, from the new `crewai` extra. The `all` extra leaves it out, because CrewAI needs older `openai` and `mcp` packages.
 - Note search ranks notes by the words they share with the query, on SQLite and PostgreSQL. It used to need the exact phrase on SQLite and every word on PostgreSQL. It matches words, not meaning.
 
 ### Changed

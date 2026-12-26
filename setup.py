@@ -26,6 +26,7 @@ extras_require = {
     ],
     "langgraph": legacy + ["langgraph>=1.0.2"],
     "openai-agents": legacy + ["openai-agents>=0.18.1"],
+    "crewai": legacy + ["crewai>=1.12.2"],
     "pinecone": legacy + ["pinecone>=7.0.0"],
     "postgresql": postgresql + legacy,
     "api": legacy
@@ -39,7 +40,13 @@ extras_require = {
     "mcp": legacy + ["mcp>=1.22.0"],
 }
 extras_require["all"] = sorted(
-    {dep for deps in extras_require.values() for dep in deps}
+    {
+        dep
+        for name, deps in extras_require.items()
+        # CrewAI needs older openai and mcp packages than the others allow.
+        if name != "crewai"
+        for dep in deps
+    }
 )
 extras_require["dev"] = extras_require["all"] + [
     "pytest>=7.0.0",

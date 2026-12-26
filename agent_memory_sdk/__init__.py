@@ -50,6 +50,7 @@ _ON_REQUEST = {
     "MemoryMiddleware": ".integrations.langchain.middleware",
     "AgentMemory": ".integrations.agent_memory",
     "OpenAIAgentMemory": ".integrations.openai_agents",
+    "CrewAIMemory": ".integrations.crewai",
 }
 __all__ = ["MemoryEntry", "MemoryType", *_CORE_EXPORTS]
 for _flag, (_, _names) in _OPTIONAL_EXPORTS.items():

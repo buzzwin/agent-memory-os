@@ -111,6 +111,28 @@ jobs:
       run: |
         python -m pytest tests/test_integrations.py -v -k "${{ matrix.deps }}"
 
+  test-crewai:
+    name: Test with CrewAI
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: "3.12"
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e .[crewai] pytest
+
+    - name: Run tests and demo
+      run: |
+        python -m pytest tests/test_crewai.py -v
+        python examples/crewai_agent_demo.py
+
   lint:
     name: Lint and Format Check
     runs-on: ubuntu-latest

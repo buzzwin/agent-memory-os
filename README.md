@@ -82,7 +82,6 @@ This results in fragile systems and poor user experience.
 #### Testing & Examples
 
 - ✅ Unit and integration tests, run in CI on Python 3.10, 3.11 and 3.12
-- ✅ Working demo with CrewAI integration example
 - ✅ Memory persistence demonstration
 
 #### LangChain Integration ✅ **COMPLETE**
@@ -96,6 +95,10 @@ This results in fragile systems and poor user experience.
 - ✅ **Memory persistence** - Memories survive across sessions and agent restarts
 - ✅ **Memory search** - Ranked word search for relevant memories
 - ✅ **Timeline retrieval** - Get chronological history of agent activities
+
+#### CrewAI Integration
+
+- ✅ **CrewAIMemory** - Notes across runs, per crew, agent or user
 
 #### OpenAI Agents SDK Integration
 
@@ -170,10 +173,6 @@ This results in fragile systems and poor user experience.
 - ❌ Automatic memory cleanup/archival
 - ❌ Multi-agent memory sharing protocols
 
-#### Integrations
-
-- ❌ Direct CrewAI integration (only example code provided)
-
 #### Storage Backends
 
 - ✅ **PostgreSQL Integration** - Production-ready relational database
@@ -244,6 +243,7 @@ agent-memory-os/
 │       ├── notes.py           # Save, search and prompt logic they share
 │       ├── agent_memory.py    # AgentMemory for LangGraph graphs
 │       ├── openai_agents.py   # OpenAIAgentMemory
+│       ├── crewai.py          # CrewAIMemory
 │       ├── langchain/         # LangChain integration
 │       │   ├── __init__.py
 │       │   ├── memory_chain.py        # MemoryChain class
@@ -260,7 +260,7 @@ agent-memory-os/
 │           ├── __init__.py
 │           └── memory_mcp_server.py   # MCP server implementation
 ├── examples/                  # Integration examples
-│   ├── crewai_memory_demo.py  # CrewAI integration demo
+│   ├── crewai_memory_demo.py  # Core memory demo
 │   ├── langchain_agent_demo.py  # LangChain create_agent demo
 │   ├── langchain_memory_demo.py # Older LangChain chains demo
 │   ├── langgraph_memory_demo.py # LangGraph integration demo
@@ -543,6 +543,33 @@ Runner.run_sync(agent, "I like green tea", context=User("ana"))
 
 Run `python examples/openai_agents_demo.py` for a demo that needs no API key.
 
+### CrewAI Integration
+
+`CrewAIMemory` goes in the `memory` setting of a CrewAI crew or agent. It needs CrewAI 1.12.2 or later, and Python 3.10 to 3.13.
+
+```bash
+pip install "agentic-memory-os[crewai]"
+```
+
+```python
+from agent_memory_sdk import CrewAIMemory, MemoryManager
+from crewai import Agent, Crew, Task
+
+host = Agent(role="Host", goal="Look after guests", backstory="You remember what guests like.")
+task = Task(description="I like green tea", expected_output="One line", agent=host)
+memory = CrewAIMemory(MemoryManager(), agent_id="ana")
+Crew(agents=[host], tasks=[task], memory=memory).kickoff()
+```
+
+- CrewAI adds related notes to each task, and gives its agents tools to search and save notes.
+- It needs no embedding model and makes no extra model calls. Search matches words, not meaning.
+- Only what an agent chooses to save is kept. Task results are not saved automatically.
+- Agents in a crew share its notes. Set `memory` on an agent to give it notes of its own. For notes per user, build the crew with that user's ID.
+- CrewAI's scopes, categories and private memories are not supported. Asking for them raises an error.
+- The `all` extra leaves CrewAI out, because it needs older `openai` and `mcp` packages than the other integrations.
+
+Run `python examples/crewai_agent_demo.py` for a demo that needs no API key.
+
 ### MCP (Model Context Protocol) Integration
 
 Agent Memory OS provides a complete MCP server implementation that allows AI assistants like Claude Desktop to access and manage memories through the standardized Model Context Protocol.
@@ -658,6 +685,9 @@ python examples/langgraph_memory_demo.py
 # OpenAI Agents SDK demo
 python examples/openai_agents_demo.py
 
+# CrewAI demo
+python examples/crewai_agent_demo.py
+
 # MCP server demo (for Claude Desktop integration)
 python examples/mcp_server_demo.py
 
@@ -717,7 +747,7 @@ python -m pytest tests/ -v
 
 ## 🔗 Status
 
-🚀 **MVP Complete** — Memory works with SQLite and PostgreSQL storage, ranked word search, LangChain, LangGraph, OpenAI Agents SDK, MCP and REST API integrations, and persists across sessions.
+🚀 **MVP Complete** — Memory works with SQLite and PostgreSQL storage, ranked word search, LangChain, LangGraph, OpenAI Agents SDK, CrewAI, MCP and REST API integrations, and persists across sessions.
 
 **Current Capabilities:**
 
@@ -736,9 +766,8 @@ python -m pytest tests/ -v
 **Next Milestones:**
 
 1. Optional embeddings, to search by meaning
-2. Add CrewAI integration
-3. Implement memory compression and summarization
-4. Add memory importance scoring
+2. Implement memory compression and summarization
+3. Add memory importance scoring
 
 ---
 
@@ -758,7 +787,7 @@ python -m pip install 'agentic-memory-os[journal] @ git+https://github.com/buzzw
 `[journal]` adds the PostgreSQL driver to the base install, which requires
 Pydantic. For SQLite only, omit the extra. Use `[legacy]` for the existing
 `MemoryManager`, `[api]` or `[mcp]` for server integrations, or `[all]` for
-all runtime integrations. See the [PyPI release guide](PYPI_DISTRIBUTION.md).
+all runtime integrations except CrewAI. See the [PyPI release guide](PYPI_DISTRIBUTION.md).
 
 The opt-in `agent_memory_sdk.events` SDK records durable agent experiences
 and retrieves them with full-text, timeline, correlation, and causal queries.

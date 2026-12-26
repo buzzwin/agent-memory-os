@@ -1,8 +1,8 @@
 """
-CrewAI Memory Demo
+Core Memory Demo
 
-Demonstrates how to integrate Agent Memory OS with CrewAI agents
-to provide persistent memory across sessions.
+Keeps an agent's memory across sessions with MemoryManager alone.
+For CrewAI, see crewai_agent_demo.py.
 """
 
 import sys
@@ -188,62 +188,6 @@ def demo_basic_memory():
     print(f"New session response: {response}")
 
 
-def demo_crewai_integration():
-    """Demonstrate how this would integrate with CrewAI"""
-    print("\n" + "=" * 50)
-    print("CrewAI Integration Example")
-    print("=" * 50)
-
-    # This shows how you would integrate with CrewAI agents
-    print("""
-# Example CrewAI integration:
-
-from crewai import Agent, Task, Crew
-from agent_memory_sdk import MemoryManager
-
-# Initialize memory manager
-memory_manager = MemoryManager()
-
-# Create agents with memory
-researcher = Agent(
-    role='Research Analyst',
-    goal='Conduct thorough research on given topics',
-    backstory='You are an expert researcher with access to persistent memory.',
-    memory_manager=memory_manager,  # Pass memory manager to agent
-    agent_id='researcher_001'
-)
-
-writer = Agent(
-    role='Content Writer',
-    goal='Write engaging content based on research',
-    backstory='You are a skilled writer who remembers past writing styles.',
-    memory_manager=memory_manager,  # Same memory manager for shared context
-    agent_id='writer_001'
-)
-
-# Create tasks
-research_task = Task(
-    description='Research the latest AI trends',
-    agent=researcher
-)
-
-writing_task = Task(
-    description='Write a blog post about AI trends',
-    agent=writer
-)
-
-# Create crew
-crew = Crew(
-    agents=[researcher, writer],
-    tasks=[research_task, writing_task],
-    memory_manager=memory_manager  # Crew-level memory management
-)
-
-# Execute with persistent memory
-result = crew.kickoff()
-    """)
-
-
 if __name__ == "__main__":
     demo_basic_memory()
-    demo_crewai_integration()
+    print("\nFor a real CrewAI crew, see examples/crewai_agent_demo.py")

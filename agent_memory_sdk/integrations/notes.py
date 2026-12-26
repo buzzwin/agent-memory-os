@@ -1,7 +1,7 @@
 """What every agent library integration shares. Imports no agent library."""
 
 import json
-from typing import Any, Callable, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from ..memory import MemoryManager
 from ..models import MemoryEntry, MemoryType
@@ -45,41 +45,53 @@ class AgentNotes:
             raise ValueError("agent_id must be, or return, a non-empty string")
         return owner
 
-    def prompt(self, question: str, run: Any) -> str:
-        """Write the instructions, followed by notes related to the question"""
-        parts = [self.instructions]
-        owner = self.owner(run)
-        if self.recall_limit > 0 and question.strip():
-            notes = self.memory_manager.search_memory(
-                question, limit=self.recall_limit, agent_id=owner
-            )
-            if notes:
-                parts.append(f"{RECALLED}\n{_format(notes)}")
-        return "\n\n".join(part for part in parts if part)
+    def find(self, query: str, run: Any = None, limit: int = 10) -> List[MemoryEntry]:
+        """Return the notes that share words with the query, best match first"""
+        return self.memory_manager.search_memory(
+            query, limit=limit, agent_id=self.owner(run)
+        )
 
-    def save(self, content: str, run: Any, session_id: Optional[str] = None) -> str:
-        """Save a note and say whether that worked"""
+    def add(
+        self,
+        content: str,
+        run: Any = None,
+        session_id: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Optional[MemoryEntry]:
+        """Save a note and return it, or None if that failed"""
         note = self.memory_manager.add_memory(
             content,
             MemoryType.SEMANTIC,
             agent_id=self.owner(run),
             session_id=session_id,
-            metadata={"source": "agent"},
+            metadata={"source": "agent", **(metadata or {})},
         )
         # add_memory does not report a failed write, so look for the note.
-        if self.memory_manager.get_memory(note.id) is None:
+        return self.memory_manager.get_memory(note.id)
+
+    def prompt(self, question: str, run: Any) -> str:
+        """Write the instructions, followed by notes related to the question"""
+        parts = [self.instructions]
+        self.owner(run)  # report a missing ID even when there is no question
+        if self.recall_limit > 0 and question.strip():
+            notes = self.find(question, run, self.recall_limit)
+            if notes:
+                parts.append(f"{RECALLED}\n{format_notes(notes)}")
+        return "\n\n".join(part for part in parts if part)
+
+    def save(self, content: str, run: Any, session_id: Optional[str] = None) -> str:
+        """Save a note and say whether that worked"""
+        if self.add(content, run, session_id) is None:
             return "The note could not be saved."
         return "Saved."
 
     def search(self, query: str, run: Any) -> str:
         """List the notes that share words with the query"""
-        notes = self.memory_manager.search_memory(
-            query, limit=10, agent_id=self.owner(run)
-        )
-        return _format(notes) or "No saved notes match those words."
+        notes = self.find(query, run)
+        return format_notes(notes) or "No saved notes match those words."
 
 
-def _format(notes: List[MemoryEntry]) -> str:
+def format_notes(notes: List[MemoryEntry]) -> str:
     """Write one note per line, quoted so that a note cannot look like a prompt"""
     return "\n".join(
         f"- {note.timestamp:%Y-%m-%d %H:%M}: "
