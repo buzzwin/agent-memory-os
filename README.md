@@ -67,6 +67,7 @@ This results in fragile systems and poor user experience.
 
 - ✅ Add memories with metadata and timestamps
 - ✅ Search memories by content (ranked word search, with stemming)
+- ✅ LangChain and LangGraph agents search only their own memories. To search across agents, call `MemoryManager.search_memory` without an `agent_id`
 - ✅ Filter memories by type, agent_id, session_id
 - ✅ Retrieve episodic memories for specific agents/sessions
 - ✅ Get chronological timeline of memories

@@ -73,7 +73,7 @@ class MemoryChain(Chain):
         # Retrieve relevant memories if enabled
         if self.retrieve_memories:
             relevant_memories = self.memory_manager.search_memory(
-                query=user_input, limit=self.memory_limit
+                agent_id=self.agent_id, query=user_input, limit=self.memory_limit
             )
             memories_used = [m.content for m in relevant_memories]
 
@@ -165,5 +165,7 @@ Please provide a helpful response that takes into account the past context when 
 
     def search_memories(self, query: str, limit: int = 10) -> List[str]:
         """Search for relevant memories."""
-        memories = self.memory_manager.search_memory(query=query, limit=limit)
+        memories = self.memory_manager.search_memory(
+            agent_id=self.agent_id, query=query, limit=limit
+        )
         return [m.content for m in memories]

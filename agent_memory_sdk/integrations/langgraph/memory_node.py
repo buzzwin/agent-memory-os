@@ -103,7 +103,9 @@ class MemoryNode:
         query = memory_op.get("query", "")
         limit = memory_op.get("limit", 5)
 
-        memories = self.memory_manager.search_memory(query=query, limit=limit)
+        memories = self.memory_manager.search_memory(
+            agent_id=self.agent_id, query=query, limit=limit
+        )
         memory_contents = [m.content for m in memories]
 
         # Update state with search results
@@ -173,7 +175,10 @@ class MemoryNode:
         )
 
         semantic_memories = self.memory_manager.search_memory(
-            query="", memory_type=MemoryType.SEMANTIC, limit=1000
+            agent_id=self.agent_id,
+            query="",
+            memory_type=MemoryType.SEMANTIC,
+            limit=1000,
         )
 
         # Update state with stats
@@ -229,7 +234,9 @@ def create_memory_tool_node(
     def search_memories(query: str, limit: int = 5) -> str:
         """Search for relevant memories."""
         try:
-            memories = memory_manager.search_memory(query=query, limit=limit)
+            memories = memory_manager.search_memory(
+                agent_id=agent_id, query=query, limit=limit
+            )
             if not memories:
                 return f"No memories found for query: '{query}'"
 

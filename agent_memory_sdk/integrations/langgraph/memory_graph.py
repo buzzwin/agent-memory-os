@@ -163,7 +163,9 @@ class MemoryGraph:
         # Search for relevant memories
         query = input_data.get("input", "")
         if query:
-            relevant_memories = self.memory_manager.search_memory(query=query, limit=3)
+            relevant_memories = self.memory_manager.search_memory(
+                agent_id=self.agent_id, query=query, limit=3
+            )
 
             if relevant_memories:
                 memory_context = "\n".join(
@@ -228,7 +230,10 @@ class MemoryGraph:
         )
 
         semantic_memories = self.memory_manager.search_memory(
-            query="", memory_type=MemoryType.SEMANTIC, limit=1000
+            agent_id=self.agent_id,
+            query="",
+            memory_type=MemoryType.SEMANTIC,
+            limit=1000,
         )
 
         return {
@@ -241,7 +246,9 @@ class MemoryGraph:
 
     def search_memories(self, query: str, limit: int = 5) -> List[str]:
         """Search for relevant memories."""
-        memories = self.memory_manager.search_memory(query=query, limit=limit)
+        memories = self.memory_manager.search_memory(
+            agent_id=self.agent_id, query=query, limit=limit
+        )
         return [m.content for m in memories]
 
     def get_timeline(self, hours: int = 24) -> List[str]:
