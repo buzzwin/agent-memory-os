@@ -58,10 +58,10 @@ jobs:
         python -m pytest tests/test_memory.py -v --cov=agent_memory_sdk --cov-report=xml
 
     - name: Run event journal tests
-      run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py tests/test_memory_servers.py -v
+      run: python -m pytest tests/test_events.py tests/test_strategies.py tests/test_benchmarks.py tests/test_event_endpoints.py tests/test_memory_servers.py tests/test_agent_isolation.py tests/test_langchain_middleware.py tests/test_langgraph_and_callbacks.py tests/test_langgraph_agent_memory.py tests/test_openai_agents.py tests/test_api_clients.py -v
 
     - name: Run PostgreSQL store tests
-      run: python -m pytest tests/test_postgresql_store.py -v
+      run: python -m pytest tests/test_postgresql_store.py tests/test_note_search.py -v
 
     - name: Run regression tests
       run: |
@@ -110,6 +110,36 @@ jobs:
     - name: Run tests with ${{ matrix.deps }} dependencies
       run: |
         python -m pytest tests/test_integrations.py -v -k "${{ matrix.deps }}"
+
+  # These are not in the all extra, so each gets an environment of its own.
+  test-separate-deps:
+    name: Test with ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: CrewAI
+            extra: crewai
+            test: python -m pytest tests/test_crewai.py -v && python examples/crewai_agent_demo.py
+          - name: Claude Agent SDK
+            extra: claude-agent-sdk
+            test: python -m pytest tests/test_claude_agent.py -v
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: "3.12"
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e .[${{ matrix.extra }}] pytest
+
+    - name: Run tests
+      run: ${{ matrix.test }}
 
   lint:
     name: Lint and Format Check

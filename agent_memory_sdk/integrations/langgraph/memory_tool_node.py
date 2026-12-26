@@ -36,6 +36,10 @@ class MemoryToolNode:
             agent_id: Unique identifier for this agent/workflow
             session_id: Session identifier (auto-generated if not provided)
         """
+        if not isinstance(agent_id, str) or not agent_id:
+            raise ValueError(
+                "agent_id must be a non-empty string. For an ID per user, use AgentMemory."
+            )
         self.memory_manager = memory_manager
         self.agent_id = agent_id
         self.session_id = (
@@ -73,7 +77,9 @@ class MemoryToolNode:
         def search_memories(query: str, limit: int = 5) -> str:
             """Search for relevant memories."""
             try:
-                memories = self.memory_manager.search_memory(query=query, limit=limit)
+                memories = self.memory_manager.search_memory(
+                    agent_id=self.agent_id, query=query, limit=limit
+                )
                 if not memories:
                     return f"No memories found for query: '{query}'"
 
@@ -131,7 +137,10 @@ class MemoryToolNode:
                 )
 
                 semantic_memories = self.memory_manager.search_memory(
-                    query="", memory_type=MemoryType.SEMANTIC, limit=1000
+                    agent_id=self.agent_id,
+                    query="",
+                    memory_type=MemoryType.SEMANTIC,
+                    limit=1000,
                 )
 
                 stats = {

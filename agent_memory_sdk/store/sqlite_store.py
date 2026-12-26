@@ -13,6 +13,46 @@ from pathlib import Path
 
 from ..models import MemoryEntry, MemoryType
 from .base_store import BaseStore
+from .text_search import search_terms
+
+# Full-text index over note content. Triggers maintain it, so it also stays
+# correct when an older version of this package writes to the same file.
+# memory_search_ids gives each note a stable integer key, because VACUUM may
+# renumber the implicit rowids of the memories table.
+_SEARCH_SCHEMA = (
+    """CREATE TABLE memory_search_ids (
+        search_id INTEGER PRIMARY KEY,
+        memory_id TEXT NOT NULL UNIQUE
+    )""",
+    """CREATE VIRTUAL TABLE memory_search USING fts5(
+        content, tokenize = 'porter unicode61 remove_diacritics 2'
+    )""",
+    # Notes are saved with INSERT OR REPLACE, which does not fire the delete
+    # trigger, so the insert trigger clears any previous text itself.
+    """CREATE TRIGGER memory_search_insert AFTER INSERT ON memories BEGIN
+        INSERT INTO memory_search_ids (memory_id)
+            SELECT NEW.id WHERE NOT EXISTS
+                (SELECT 1 FROM memory_search_ids WHERE memory_id = NEW.id);
+        DELETE FROM memory_search WHERE rowid =
+            (SELECT search_id FROM memory_search_ids WHERE memory_id = NEW.id);
+        INSERT INTO memory_search (rowid, content)
+            SELECT search_id, NEW.content FROM memory_search_ids
+            WHERE memory_id = NEW.id;
+    END""",
+    """CREATE TRIGGER memory_search_update AFTER UPDATE OF content ON memories BEGIN
+        UPDATE memory_search SET content = NEW.content WHERE rowid =
+            (SELECT search_id FROM memory_search_ids WHERE memory_id = NEW.id);
+    END""",
+    """CREATE TRIGGER memory_search_delete AFTER DELETE ON memories BEGIN
+        DELETE FROM memory_search WHERE rowid =
+            (SELECT search_id FROM memory_search_ids WHERE memory_id = OLD.id);
+        DELETE FROM memory_search_ids WHERE memory_id = OLD.id;
+    END""",
+    "INSERT INTO memory_search_ids (memory_id) SELECT id FROM memories",
+    """INSERT INTO memory_search (rowid, content)
+        SELECT search_id, content FROM memory_search_ids
+        JOIN memories ON memories.id = memory_id""",
+)
 
 
 class SQLiteStore(BaseStore):
@@ -63,6 +103,21 @@ class SQLiteStore(BaseStore):
 
             # Add new columns if they don't exist (migration)
             self._migrate_database(conn)
+
+        self._init_search_index()
+
+    def _init_search_index(self):
+        """Create the full-text index, filling it from any existing notes"""
+        exists = "SELECT 1 FROM sqlite_master WHERE name = 'memory_search'"
+        with sqlite3.connect(self.db_path) as conn:
+            if conn.execute(exists).fetchone():
+                return
+            # Take the write lock before checking again, so that only one of
+            # several processes opening the same file builds the index.
+            conn.execute("BEGIN IMMEDIATE")
+            if not conn.execute(exists).fetchone():
+                for statement in _SEARCH_SCHEMA:
+                    conn.execute(statement)
 
     def _migrate_database(self, conn):
         """Migrate database schema to add new columns"""
@@ -167,7 +222,10 @@ class SQLiteStore(BaseStore):
         Search for memories with various filters
 
         Args:
-            query: Text search in content (simple LIKE search for now)
+            query: Words to look for in content. Notes containing the whole
+                query come first, then notes sharing any of its words, ranked
+                by relevance, then notes where it is part of a word. Common
+                words such as "the" are ignored.
             memory_type: Filter by memory type
             agent_id: Filter by agent ID
             session_id: Filter by session ID
@@ -178,12 +236,30 @@ class SQLiteStore(BaseStore):
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
-                sql = "SELECT id, content, memory_type, agent_id, session_id, timestamp, metadata, embedding, importance, tags, last_accessed FROM memories WHERE 1=1"
+                sql = "SELECT id, content, memory_type, agent_id, session_id, timestamp, metadata, embedding, importance, tags, last_accessed FROM memories"
                 params: List[Any] = []
+                order = "timestamp DESC"
 
                 if query:
-                    sql += " AND content LIKE ?"
-                    params.append(f"%{query}%")
+                    terms = search_terms(query)
+                    phrase = "instr(lower(content), lower(?)) > 0"
+                    if terms:
+                        sql += """ LEFT JOIN (
+                            SELECT memory_id, bm25(memory_search) AS score
+                            FROM memory_search JOIN memory_search_ids
+                                ON search_id = memory_search.rowid
+                            WHERE memory_search MATCH ?
+                        ) AS words ON words.memory_id = memories.id
+                        WHERE (score IS NOT NULL OR """
+                        params.append(" OR ".join(f'"{term}"' for term in terms))
+                        sql += f"{phrase})"
+                        # bm25 is negative, and lower is better.
+                        order = f"score IS NULL, {phrase} DESC, score, {order}"
+                    else:
+                        sql += f" WHERE {phrase}"
+                    params.append(query)
+                else:
+                    sql += " WHERE 1=1"
 
                 if memory_type:
                     sql += " AND memory_type = ?"
@@ -197,7 +273,9 @@ class SQLiteStore(BaseStore):
                     sql += " AND session_id = ?"
                     params.append(session_id)
 
-                sql += " ORDER BY timestamp DESC LIMIT ?"
+                sql += f" ORDER BY {order} LIMIT ?"
+                if query and terms:
+                    params.append(query)
                 params.append(limit)
 
                 cursor = conn.execute(sql, params)

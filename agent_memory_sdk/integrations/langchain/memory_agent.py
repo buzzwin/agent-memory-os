@@ -51,6 +51,11 @@ class MemoryAwareAgent:
             enable_memory_callbacks: Whether to enable automatic memory storage
             **kwargs: Additional arguments for AgentExecutor
         """
+        if hasattr(agent, "get_graph") and hasattr(agent, "nodes"):
+            raise TypeError(
+                "MemoryAwareAgent wraps AgentExecutor agents. For create_agent, pass "
+                "middleware=[MemoryMiddleware(memory_manager, agent_id)] instead."
+            )
         self.agent = agent
         self.memory_manager = memory_manager
         self.agent_id = agent_id
@@ -131,7 +136,9 @@ class MemoryAwareAgent:
         )
 
         # Retrieve relevant memories
-        relevant_memories = self.memory_manager.search_memory(query=input_text, limit=3)
+        relevant_memories = self.memory_manager.search_memory(
+            agent_id=self.agent_id, query=input_text, limit=3
+        )
 
         # Build memory context
         memory_context = self._build_memory_context(relevant_memories)
@@ -225,7 +232,9 @@ class MemoryAwareAgent:
 
     def search_memories(self, query: str, limit: int = 10) -> List[str]:
         """Search for relevant memories."""
-        memories = self.memory_manager.search_memory(query=query, limit=limit)
+        memories = self.memory_manager.search_memory(
+            agent_id=self.agent_id, query=query, limit=limit
+        )
         return [m.content for m in memories]
 
     def get_memory_stats(self) -> Dict[str, Any]:
@@ -234,9 +243,11 @@ class MemoryAwareAgent:
         episodic_memories = self.memory_manager.get_episodic_memories(
             agent_id=self.agent_id, limit=1000  # Large limit to get all
         )
-        # Get all semantic memories (no agent_id filter)
         semantic_memories = self.memory_manager.search_memory(
-            query="", memory_type=MemoryType.SEMANTIC, limit=1000
+            agent_id=self.agent_id,
+            query="",
+            memory_type=MemoryType.SEMANTIC,
+            limit=1000,
         )
         return {
             "agent_id": self.agent_id,

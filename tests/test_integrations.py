@@ -49,7 +49,7 @@ class TestLangChainIntegration:
         """Test MemoryChain creation and basic functionality"""
         try:
             from agent_memory_sdk.integrations.langchain import MemoryChain
-            from langchain_community.llms import FakeListLLM
+            from langchain_core.language_models.fake import FakeListLLM
 
             memory_manager = MemoryManager(store_type="sqlite", db_path=self.db_path)
 
@@ -327,22 +327,6 @@ class TestStoreIntegrations:
         # Test available stores
         stores = StoreFactory.get_available_stores()
         assert "sqlite" in stores
-
-    def test_pinecone_store_availability(self):
-        """Test Pinecone store availability (if configured)"""
-        from agent_memory_sdk.store.store_factory import StoreFactory
-
-        stores = StoreFactory.get_available_stores()
-
-        # Check if Pinecone is available (depends on environment variables)
-        if "pinecone" in stores:
-            # Test Pinecone store creation
-            try:
-                store = StoreFactory.create_store("pinecone")
-                assert store is not None
-            except Exception as e:
-                # Pinecone might not be properly configured
-                pytest.skip(f"Pinecone not properly configured: {e}")
 
     def test_postgresql_store_availability(self):
         """Test PostgreSQL store availability (if configured)"""

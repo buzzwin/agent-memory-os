@@ -51,10 +51,11 @@ class MemoryNode:
             state: Current graph state
 
         Returns:
-            Updated state with memory operations results
+            The memory_result field to update, or nothing. LangGraph merges it
+            into the state, which must declare a memory_result field.
         """
         # Extract memory operation from state
-        memory_op = state.get("memory_operation", {})
+        memory_op = state.get("memory_operation") or {}
         op_type = memory_op.get("type")
 
         if op_type == "store":
@@ -68,8 +69,7 @@ class MemoryNode:
         elif op_type == "stats":
             return self._get_stats(state)
         else:
-            # No memory operation, return state unchanged
-            return state
+            return {}  # no operation, so nothing to update
 
     def _store_memory(
         self, state: Dict[str, Any], memory_op: Dict[str, Any]
@@ -88,13 +88,12 @@ class MemoryNode:
             metadata=metadata,
         )
 
-        # Update state with result
-        state["memory_result"] = {
-            "success": True,
-            "message": f"Stored memory: {content[:50]}{'...' if len(content) > 50 else ''}",
+        return {
+            "memory_result": {
+                "success": True,
+                "message": f"Stored memory: {content[:50]}{'...' if len(content) > 50 else ''}",
+            }
         }
-
-        return state
 
     def _search_memories(
         self, state: Dict[str, Any], memory_op: Dict[str, Any]
@@ -103,18 +102,19 @@ class MemoryNode:
         query = memory_op.get("query", "")
         limit = memory_op.get("limit", 5)
 
-        memories = self.memory_manager.search_memory(query=query, limit=limit)
+        memories = self.memory_manager.search_memory(
+            agent_id=self.agent_id, query=query, limit=limit
+        )
         memory_contents = [m.content for m in memories]
 
-        # Update state with search results
-        state["memory_result"] = {
-            "success": True,
-            "query": query,
-            "results": memory_contents,
-            "count": len(memory_contents),
+        return {
+            "memory_result": {
+                "success": True,
+                "query": query,
+                "results": memory_contents,
+                "count": len(memory_contents),
+            }
         }
-
-        return state
 
     def _get_timeline(
         self, state: Dict[str, Any], memory_op: Dict[str, Any]
@@ -133,15 +133,14 @@ class MemoryNode:
 
         timeline = [m.content for m in memories]
 
-        # Update state with timeline
-        state["memory_result"] = {
-            "success": True,
-            "timeline": timeline,
-            "hours": hours,
-            "count": len(timeline),
+        return {
+            "memory_result": {
+                "success": True,
+                "timeline": timeline,
+                "hours": hours,
+                "count": len(timeline),
+            }
         }
-
-        return state
 
     def _learn_fact(
         self, state: Dict[str, Any], memory_op: Dict[str, Any]
@@ -157,14 +156,13 @@ class MemoryNode:
             metadata={"category": category, "learned_at": datetime.now().isoformat()},
         )
 
-        # Update state with result
-        state["memory_result"] = {
-            "success": True,
-            "message": f"Learned fact: {fact}",
-            "category": category,
+        return {
+            "memory_result": {
+                "success": True,
+                "message": f"Learned fact: {fact}",
+                "category": category,
+            }
         }
-
-        return state
 
     def _get_stats(self, state: Dict[str, Any]) -> Dict[str, Any]:
         """Get memory statistics."""
@@ -173,20 +171,22 @@ class MemoryNode:
         )
 
         semantic_memories = self.memory_manager.search_memory(
-            query="", memory_type=MemoryType.SEMANTIC, limit=1000
+            agent_id=self.agent_id,
+            query="",
+            memory_type=MemoryType.SEMANTIC,
+            limit=1000,
         )
 
-        # Update state with stats
-        state["memory_result"] = {
-            "success": True,
-            "stats": {
-                "episodic_memories": len(stats),
-                "semantic_memories": len(semantic_memories),
-                "total_memories": len(stats) + len(semantic_memories),
-            },
+        return {
+            "memory_result": {
+                "success": True,
+                "stats": {
+                    "episodic_memories": len(stats),
+                    "semantic_memories": len(semantic_memories),
+                    "total_memories": len(stats) + len(semantic_memories),
+                },
+            }
         }
-
-        return state
 
 
 def create_memory_tool_node(
@@ -203,6 +203,11 @@ def create_memory_tool_node(
     Returns:
         A ToolNode that provides memory operations
     """
+
+    if not isinstance(agent_id, str) or not agent_id:
+        raise ValueError(
+            "agent_id must be a non-empty string. For an ID per user, use AgentMemory."
+        )
 
     @tool
     def store_memory(
@@ -229,7 +234,9 @@ def create_memory_tool_node(
     def search_memories(query: str, limit: int = 5) -> str:
         """Search for relevant memories."""
         try:
-            memories = memory_manager.search_memory(query=query, limit=limit)
+            memories = memory_manager.search_memory(
+                agent_id=agent_id, query=query, limit=limit
+            )
             if not memories:
                 return f"No memories found for query: '{query}'"
 

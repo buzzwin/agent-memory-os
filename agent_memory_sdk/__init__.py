@@ -44,14 +44,24 @@ _OPTIONAL_EXPORTS = {
         ),
     ),
 }
+# Loaded on request like the core exports, but left out of __all__ because each
+# needs an agent library. Importing one without its library says what to install.
+_ON_REQUEST = {
+    "MemoryMiddleware": ".integrations.langchain.middleware",
+    "AgentMemory": ".integrations.agent_memory",
+    "OpenAIAgentMemory": ".integrations.openai_agents",
+    "CrewAIMemory": ".integrations.crewai",
+    "ClaudeAgentMemory": ".integrations.claude_agent",
+}
 __all__ = ["MemoryEntry", "MemoryType", *_CORE_EXPORTS]
 for _flag, (_, _names) in _OPTIONAL_EXPORTS.items():
     __all__.extend((_flag, *_names))
 
 
 def __getattr__(name):
-    if name in _CORE_EXPORTS:
-        value = getattr(import_module(_CORE_EXPORTS[name], __name__), name)
+    path = _CORE_EXPORTS.get(name) or _ON_REQUEST.get(name)
+    if path:
+        value = getattr(import_module(path, __name__), name)
         globals()[name] = value
         return value
     for flag, (module_path, names) in _OPTIONAL_EXPORTS.items():

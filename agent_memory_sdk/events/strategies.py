@@ -88,7 +88,9 @@ class SemanticMemoryStrategy:
         candidates = self._manager.search_memory(
             request.text,
             memory_type=MemoryType.SEMANTIC,
-            limit=100,
+            agent_id=self.scope[1],
+            # The manager cannot filter on session, so look past the first page.
+            limit=100 if request.session_id is None else 10000,
         )
         items = []
         for candidate in candidates:

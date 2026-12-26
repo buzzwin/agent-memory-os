@@ -4,12 +4,14 @@ numpy>=1.21.0
 # sqlite3 is built-in with Python, no need to install via pip
 
 # LangChain integration
-langchain>=0.1.0
-langchain-community>=0.0.10
-langchain-core>=0.1.0
+langchain>=1.1.0
+langchain-classic>=1.0.0  # Older chains and AgentExecutor
 
 # LangGraph integration
-langgraph>=0.5.0
+langgraph>=1.0.2
+
+# OpenAI Agents SDK integration
+openai-agents>=0.18.1
 
 # REST API dependencies
 fastapi>=0.104.0

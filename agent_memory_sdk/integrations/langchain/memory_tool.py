@@ -101,7 +101,9 @@ class MemoryTool(BaseTool):
     def _search_memories(self, query: str) -> str:
         """Search for relevant memories."""
         try:
-            memories = self.memory_manager.search_memory(query=query, limit=5)
+            memories = self.memory_manager.search_memory(
+                agent_id=self.agent_id, query=query, limit=5
+            )
 
             if not memories:
                 return f"No memories found for query: '{query}'"

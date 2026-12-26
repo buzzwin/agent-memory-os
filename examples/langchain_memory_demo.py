@@ -36,7 +36,7 @@ def demo_memory_chain():
     memory_manager = MemoryManager()
 
     # Create a simple LLM (you can replace this with any LangChain LLM)
-    from langchain_community.llms.fake import FakeListLLM
+    from langchain_core.language_models.fake import FakeListLLM
 
     llm = FakeListLLM(
         responses=[
@@ -135,7 +135,7 @@ def demo_memory_callback():
     # Create a simple chain to demonstrate callbacks
     from langchain.chains import LLMChain
     from langchain_core.prompts import PromptTemplate
-    from langchain_community.llms.fake import FakeListLLM
+    from langchain_core.language_models.fake import FakeListLLM
 
     llm = FakeListLLM(responses=["I'm a helpful AI assistant!"])
 
@@ -164,7 +164,7 @@ def demo_memory_aware_agent():
     memory_manager = MemoryManager()
 
     # Create a simple LLM
-    from langchain_community.llms.fake import FakeListLLM
+    from langchain_core.language_models.fake import FakeListLLM
 
     llm = FakeListLLM(
         responses=[
@@ -244,7 +244,7 @@ def demo_integration_workflow():
     memory_manager = MemoryManager()
 
     # Create a simple LLM
-    from langchain_community.llms.fake import FakeListLLM
+    from langchain_core.language_models.fake import FakeListLLM
 
     llm = FakeListLLM(
         responses=[

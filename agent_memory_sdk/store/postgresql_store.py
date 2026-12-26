@@ -26,6 +26,7 @@ except ImportError:
 from ..models import MemoryEntry, MemoryType
 from ..utils.embedding_utils import generate_embedding
 from .base_store import BaseStore
+from .text_search import search_terms
 
 
 class PostgreSQLStore(BaseStore):
@@ -36,13 +37,17 @@ class PostgreSQLStore(BaseStore):
         Initialize PostgreSQL store
 
         Args:
-            connection_string: PostgreSQL connection string
+            connection_string: PostgreSQL connection string. Without it or any
+                connection parameters, POSTGRESQL_CONNECTION_STRING is used.
             **kwargs: Additional connection parameters (host, port, database, user, password)
         """
         if not POSTGRESQL_AVAILABLE:
             raise ImportError(
                 "PostgreSQL client not installed. Install with: pip install psycopg2-binary"
             )
+
+        if not connection_string and not any(kwargs.values()):
+            connection_string = os.getenv("POSTGRESQL_CONNECTION_STRING")
 
         # Build connection string from kwargs if not provided
         if connection_string:
@@ -198,7 +203,10 @@ class PostgreSQLStore(BaseStore):
         Search for memories with text search and filters
 
         Args:
-            query: Text search in content
+            query: Words to look for in content. Notes containing the whole
+                query come first, then notes sharing any of its words, ranked
+                by relevance, then notes where it is part of a word. Common
+                words such as "the" are ignored.
             memory_type: Filter by memory type
             agent_id: Filter by agent ID
             session_id: Filter by session ID
@@ -208,63 +216,58 @@ class PostgreSQLStore(BaseStore):
             List of matching MemoryEntry objects
         """
         try:
-            # Build WHERE clause
             conditions = []
-            params: List[Any] = []
-
-            if query:
-                conditions.append(
-                    "to_tsvector('english', content) @@ plainto_tsquery('english', %s)"
-                )
-                params.append(query)
+            filters: List[Any] = []
 
             if memory_type:
                 conditions.append("memory_type = %s")
-                params.append(memory_type.value)
+                filters.append(memory_type.value)
 
             if agent_id:
                 conditions.append("agent_id = %s")
-                params.append(agent_id)
+                filters.append(agent_id)
 
             if session_id:
                 conditions.append("session_id = %s")
-                params.append(session_id)
+                filters.append(session_id)
 
-            where_clause = " AND ".join(conditions) if conditions else "1=1"
+            def select(condition, order, *params):
+                cursor.execute(
+                    f"SELECT * FROM memories WHERE {' AND '.join([condition, *conditions])}"
+                    f" ORDER BY {order} LIMIT %s",
+                    params,
+                )
+                return cursor.fetchall()
 
-            # Build query
-            if query:
-                # Use full-text search with ranking
-                select_sql = f"""
-                SELECT *, ts_rank(to_tsvector('english', content), plainto_tsquery('english', %s)) as rank
-                FROM memories 
-                WHERE {where_clause}
-                ORDER BY rank DESC, timestamp DESC
-                LIMIT %s
-                """
-                params.insert(0, query)  # Add query at the beginning for ts_rank
-            else:
-                select_sql = f"""
-                SELECT * FROM memories 
-                WHERE {where_clause}
-                ORDER BY timestamp DESC
-                LIMIT %s
-                """
-
-            params.append(limit)
+            newest = "timestamp DESC"
+            words = "to_tsvector('english', content)"
+            phrase = "strpos(lower(content), lower(%s)) > 0"
+            # search_terms leaves only letters, digits and marks to quote.
+            terms = " | ".join(f"'{term}'" for term in search_terms(query or ""))
 
             with self._get_connection() as conn:
                 with conn.cursor(cursor_factory=RealDictCursor) as cursor:
-                    cursor.execute(select_sql, params)
-                    rows = cursor.fetchall()
+                    if not query:
+                        rows = select("TRUE", newest, *filters, limit)
+                    else:
+                        # Whole words use the text index. Parts of words need a
+                        # scan, so look for them only if there is room left.
+                        rows = select(
+                            f"{words} @@ to_tsquery('english', %s)",
+                            f"{phrase} DESC,"
+                            f" ts_rank({words}, to_tsquery('english', %s)) DESC, {newest}",
+                            *(terms, *filters, query, terms, limit),
+                        )
+                        if len(rows) < limit:
+                            rows += select(
+                                f"{phrase} AND id <> ALL(%s)",
+                                newest,
+                                *(query, [row["id"] for row in rows]),
+                                *(*filters, limit - len(rows)),
+                            )
 
-                    memories = []
-                    for row in rows:
-                        memory = self._row_to_memory(row)
-                        if memory:
-                            memories.append(memory)
-
-                    return memories
+            memories = [self._row_to_memory(row) for row in rows]
+            return [memory for memory in memories if memory]
         except Exception as e:
             print(f"Error searching memories in PostgreSQL: {e}", file=sys.stderr)
             return []

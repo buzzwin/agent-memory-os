@@ -1,12 +1,29 @@
 """
 LangChain integration for Agent Memory OS
 
-Provides memory capabilities for LangChain agents, chains, and tools.
+MemoryMiddleware adds long-term memory to agents built with create_agent, and
+needs LangChain 1.1 or later. The other classes extend LangChain's older chains
+and AgentExecutor, which LangChain 1.0 moved to the langchain-classic package.
 """
 
-from .memory_chain import MemoryChain
-from .memory_tool import MemoryTool
-from .memory_callback import MemoryCallbackHandler
-from .memory_agent import MemoryAwareAgent
+from importlib import import_module
 
-__all__ = ["MemoryChain", "MemoryTool", "MemoryCallbackHandler", "MemoryAwareAgent"]
+_EXPORTS = {
+    "MemoryMiddleware": ".middleware",
+    "MemoryChain": ".memory_chain",
+    "MemoryTool": ".memory_tool",
+    "MemoryCallbackHandler": ".memory_callback",
+    "MemoryAwareAgent": ".memory_agent",
+}
+
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name):
+    # Load each class on first use, so one missing package affects only the
+    # classes that need it.
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(_EXPORTS[name], __name__), name)
+    globals()[name] = value
+    return value

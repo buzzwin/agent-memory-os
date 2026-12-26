@@ -4,17 +4,49 @@ Memory Graph for LangGraph Integration
 Provides a complete memory-aware LangGraph workflow wrapper.
 """
 
-from typing import Dict, List, Any, Optional, Union, Callable
+import warnings
+from typing import (
+    Annotated,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    TypedDict,
+    Union,
+    get_origin,
+)
 from datetime import datetime
 
 from langgraph.graph import StateGraph, END
+from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.memory import MemorySaver
 
 from ...memory import MemoryManager
 from ...models import MemoryType
-from .memory_state import MemoryState, create_memory_state
+from .memory_state import MemoryState
 from .memory_node import MemoryNode, create_memory_tool_node
+
+
+def _is_type(value: Any) -> bool:
+    return isinstance(value, type) or get_origin(value) is not None or value is Any
+
+
+def _state_schema(extra: Dict[str, Any]) -> Any:
+    """Declare the fields that pass between nodes, which LangGraph requires"""
+    fields = {
+        "input": Any,
+        "output": Any,
+        "messages": Annotated[list, add_messages],
+        "memory_context": str,
+        "relevant_memories": List[str],
+        "memory_operation": Dict[str, Any],
+        "memory_result": Dict[str, Any],
+    }
+    for name, value in extra.items():
+        fields[name] = value if _is_type(value) else Any
+    return TypedDict("MemoryGraphState", fields, total=False)  # type: ignore[operator]
 
 
 class MemoryGraph:
@@ -39,7 +71,8 @@ class MemoryGraph:
             memory_manager: Memory manager instance
             agent_id: Unique identifier for this agent/workflow
             session_id: Session identifier (auto-generated if not provided)
-            checkpoint_dir: Directory for LangGraph checkpoints
+            checkpoint_dir: Deprecated. Checkpoints were only ever kept in
+                memory. Pass a checkpointer to compile_graph instead.
         """
         self.memory_manager = memory_manager
         self.agent_id = agent_id
@@ -47,11 +80,17 @@ class MemoryGraph:
             session_id or f"session_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         )
         self.checkpoint_dir = checkpoint_dir
+        if checkpoint_dir:
+            warnings.warn(
+                "checkpoint_dir keeps checkpoints in memory and writes no files. "
+                "Pass a checkpointer to compile_graph instead, such as SqliteSaver "
+                "from langgraph-checkpoint-sqlite.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
-        # Create memory state class
-        self.state_class = create_memory_state(
-            memory_manager=memory_manager, agent_id=agent_id, session_id=self.session_id
-        )
+        self.state_class: Any = _state_schema({})
+        self.state_defaults: Dict[str, Any] = {}
 
         # Create memory node
         self.memory_node = MemoryNode(
@@ -72,19 +111,21 @@ class MemoryGraph:
         Create a new StateGraph with memory capabilities.
 
         Args:
-            state_fields: Additional state fields to include
+            state_fields: Additional state fields to include, as a type or a
+                default value for each name. LangGraph drops any field that is
+                not declared here or in the standard state.
 
         Returns:
             A StateGraph with memory capabilities
         """
         # Create state class with additional fields
         if state_fields:
-            self.state_class = create_memory_state(
-                memory_manager=self.memory_manager,
-                agent_id=self.agent_id,
-                session_id=self.session_id,
-                **state_fields,
-            )
+            self.state_class = _state_schema(state_fields)
+            self.state_defaults = {
+                name: value
+                for name, value in state_fields.items()
+                if not _is_type(value)
+            }
 
         # Create graph
         self.graph = StateGraph(self.state_class)
@@ -148,7 +189,9 @@ class MemoryGraph:
             self.compile_graph()
 
         # Add memory context to input
-        enhanced_input = self._enhance_input_with_memory(input_data)
+        enhanced_input = self._enhance_input_with_memory(
+            {**self.state_defaults, **input_data}
+        )
 
         # Run graph
         result = self.compiled_graph.invoke(enhanced_input, config=config)
@@ -162,8 +205,14 @@ class MemoryGraph:
         """Enhance input with relevant memory context."""
         # Search for relevant memories
         query = input_data.get("input", "")
+        if not query:
+            messages = add_messages([], input_data.get("messages") or [])
+            users = [m.text for m in messages if m.type == "human"]
+            query = users[-1] if users else ""
         if query:
-            relevant_memories = self.memory_manager.search_memory(query=query, limit=3)
+            relevant_memories = self.memory_manager.search_memory(
+                agent_id=self.agent_id, query=query, limit=3
+            )
 
             if relevant_memories:
                 memory_context = "\n".join(
@@ -228,7 +277,10 @@ class MemoryGraph:
         )
 
         semantic_memories = self.memory_manager.search_memory(
-            query="", memory_type=MemoryType.SEMANTIC, limit=1000
+            agent_id=self.agent_id,
+            query="",
+            memory_type=MemoryType.SEMANTIC,
+            limit=1000,
         )
 
         return {
@@ -241,7 +293,9 @@ class MemoryGraph:
 
     def search_memories(self, query: str, limit: int = 5) -> List[str]:
         """Search for relevant memories."""
-        memories = self.memory_manager.search_memory(query=query, limit=limit)
+        memories = self.memory_manager.search_memory(
+            agent_id=self.agent_id, query=query, limit=limit
+        )
         return [m.content for m in memories]
 
     def get_timeline(self, hours: int = 24) -> List[str]:
