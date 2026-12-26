@@ -4,17 +4,48 @@ Memory Graph for LangGraph Integration
 Provides a complete memory-aware LangGraph workflow wrapper.
 """
 
-from typing import Dict, List, Any, Optional, Union, Callable
+from typing import (
+    Annotated,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    TypedDict,
+    Union,
+    get_origin,
+)
 from datetime import datetime
 
 from langgraph.graph import StateGraph, END
+from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.memory import MemorySaver
 
 from ...memory import MemoryManager
 from ...models import MemoryType
-from .memory_state import MemoryState, create_memory_state
+from .memory_state import MemoryState
 from .memory_node import MemoryNode, create_memory_tool_node
+
+
+def _is_type(value: Any) -> bool:
+    return isinstance(value, type) or get_origin(value) is not None or value is Any
+
+
+def _state_schema(extra: Dict[str, Any]) -> Any:
+    """Declare the fields that pass between nodes, which LangGraph requires"""
+    fields = {
+        "input": Any,
+        "output": Any,
+        "messages": Annotated[list, add_messages],
+        "memory_context": str,
+        "relevant_memories": List[str],
+        "memory_operation": Dict[str, Any],
+        "memory_result": Dict[str, Any],
+    }
+    for name, value in extra.items():
+        fields[name] = value if _is_type(value) else Any
+    return TypedDict("MemoryGraphState", fields, total=False)  # type: ignore[operator]
 
 
 class MemoryGraph:
@@ -48,10 +79,8 @@ class MemoryGraph:
         )
         self.checkpoint_dir = checkpoint_dir
 
-        # Create memory state class
-        self.state_class = create_memory_state(
-            memory_manager=memory_manager, agent_id=agent_id, session_id=self.session_id
-        )
+        self.state_class: Any = _state_schema({})
+        self.state_defaults: Dict[str, Any] = {}
 
         # Create memory node
         self.memory_node = MemoryNode(
@@ -72,19 +101,21 @@ class MemoryGraph:
         Create a new StateGraph with memory capabilities.
 
         Args:
-            state_fields: Additional state fields to include
+            state_fields: Additional state fields to include, as a type or a
+                default value for each name. LangGraph drops any field that is
+                not declared here or in the standard state.
 
         Returns:
             A StateGraph with memory capabilities
         """
         # Create state class with additional fields
         if state_fields:
-            self.state_class = create_memory_state(
-                memory_manager=self.memory_manager,
-                agent_id=self.agent_id,
-                session_id=self.session_id,
-                **state_fields,
-            )
+            self.state_class = _state_schema(state_fields)
+            self.state_defaults = {
+                name: value
+                for name, value in state_fields.items()
+                if not _is_type(value)
+            }
 
         # Create graph
         self.graph = StateGraph(self.state_class)
@@ -148,7 +179,9 @@ class MemoryGraph:
             self.compile_graph()
 
         # Add memory context to input
-        enhanced_input = self._enhance_input_with_memory(input_data)
+        enhanced_input = self._enhance_input_with_memory(
+            {**self.state_defaults, **input_data}
+        )
 
         # Run graph
         result = self.compiled_graph.invoke(enhanced_input, config=config)

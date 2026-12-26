@@ -17,6 +17,13 @@ from ...memory import MemoryManager
 from ...models import MemoryType
 
 
+def _summary(value: Any) -> str:
+    """Shorten chain inputs or outputs, which LangGraph may pass as a list"""
+    if isinstance(value, dict):
+        return ", ".join(f"{k}: {str(v)[:50]}" for k, v in value.items())
+    return str(value)[:200]
+
+
 class MemoryCallbackHandler(BaseCallbackHandler):
     """
     A LangChain callback handler that automatically stores memories during execution.
@@ -155,9 +162,10 @@ class MemoryCallbackHandler(BaseCallbackHandler):
                 },
             )
 
-    def on_tool_end(self, output: str, **kwargs: Any) -> None:
+    def on_tool_end(self, output: Any, **kwargs: Any) -> None:
         """Store tool outputs."""
         if self.store_tool_calls:
+            output = str(getattr(output, "content", output))
             self.memory_manager.add_memory(
                 content=f"Tool output: {output[:200]}{'...' if len(output) > 200 else ''}",
                 memory_type=MemoryType.EPISODIC,
@@ -183,10 +191,10 @@ class MemoryCallbackHandler(BaseCallbackHandler):
             )
 
     def on_chain_start(
-        self, serialized: Dict[str, Any], inputs: Dict[str, Any], **kwargs: Any
+        self, serialized: Dict[str, Any], inputs: Any, **kwargs: Any
     ) -> None:
         """Store chain start events."""
-        input_summary = ", ".join([f"{k}: {str(v)[:50]}" for k, v in inputs.items()])
+        input_summary = _summary(inputs)
         chain_name = (
             serialized.get("name", "Unknown")
             if isinstance(serialized, dict) and serialized
@@ -200,9 +208,9 @@ class MemoryCallbackHandler(BaseCallbackHandler):
             metadata={"event_type": "chain_start", "chain_name": chain_name},
         )
 
-    def on_chain_end(self, outputs: Dict[str, Any], **kwargs: Any) -> None:
+    def on_chain_end(self, outputs: Any, **kwargs: Any) -> None:
         """Store chain end events."""
-        output_summary = ", ".join([f"{k}: {str(v)[:50]}" for k, v in outputs.items()])
+        output_summary = _summary(outputs)
         self.memory_manager.add_memory(
             content=f"Chain ended: {output_summary}",
             memory_type=MemoryType.EPISODIC,

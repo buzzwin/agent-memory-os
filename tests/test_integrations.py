@@ -49,7 +49,7 @@ class TestLangChainIntegration:
         """Test MemoryChain creation and basic functionality"""
         try:
             from agent_memory_sdk.integrations.langchain import MemoryChain
-            from langchain_community.llms import FakeListLLM
+            from langchain_core.language_models.fake import FakeListLLM
 
             memory_manager = MemoryManager(store_type="sqlite", db_path=self.db_path)
 

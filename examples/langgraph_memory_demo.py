@@ -53,7 +53,7 @@ def demo_basic_memory_graph():
     # Add a simple node that processes input
     def process_input(state):
         """Process input and store it as memory."""
-        input_text = getattr(state, "input", "")
+        input_text = state.get("input", "")
 
         # Store the input as memory
         memory_graph.memory_manager.add_memory(

@@ -21,11 +21,10 @@ extras_require = {
     "legacy": legacy,
     "langchain": legacy
     + [
-        "langchain>=0.1.0",
-        "langchain-community>=0.0.10",
-        "langchain-core>=0.1.0",
+        "langchain>=1.1.0",
+        "langchain-classic>=1.0.0",
     ],
-    "langgraph": legacy + ["langgraph>=0.5.0"],
+    "langgraph": legacy + ["langgraph>=1.0.0"],
     "pinecone": legacy + ["pinecone>=7.0.0"],
     "postgresql": postgresql + legacy,
     "api": legacy

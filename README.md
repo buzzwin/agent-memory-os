@@ -154,8 +154,7 @@ This results in fragile systems and poor user experience.
 
 #### LangChain Integration
 
-- ⚠️ **MemoryAwareAgent callback compatibility** - Minor callback handler issue with LLMChain (cosmetic, doesn't affect core functionality)
-- ⚠️ **Deprecation warnings** - Some LangChain APIs are deprecated but still functional
+- ⚠️ **Older classes** - `MemoryChain` and `MemoryAwareAgent` use LangChain's older chains and `AgentExecutor`. Use `MemoryMiddleware` for new agents
 
 ### ❌ **Not Yet Implemented**
 

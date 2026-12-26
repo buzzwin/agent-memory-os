@@ -12,7 +12,8 @@ try:
         raise ImportError("ModelRequest has no system_message")
 except ImportError as error:
     raise ImportError(
-        "MemoryMiddleware needs LangChain 1.1 or later: pip install 'langchain>=1.1'"
+        "MemoryMiddleware needs LangChain 1.1 or later and a matching LangGraph: "
+        f"pip install -U langchain langgraph ({error})"
     ) from error
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import tool

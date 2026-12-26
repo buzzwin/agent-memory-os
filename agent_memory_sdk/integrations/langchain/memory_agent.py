@@ -51,6 +51,11 @@ class MemoryAwareAgent:
             enable_memory_callbacks: Whether to enable automatic memory storage
             **kwargs: Additional arguments for AgentExecutor
         """
+        if hasattr(agent, "get_graph") and hasattr(agent, "nodes"):
+            raise TypeError(
+                "MemoryAwareAgent wraps AgentExecutor agents. For create_agent, pass "
+                "middleware=[MemoryMiddleware(memory_manager, agent_id)] instead."
+            )
         self.agent = agent
         self.memory_manager = memory_manager
         self.agent_id = agent_id
