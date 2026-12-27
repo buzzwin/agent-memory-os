@@ -9,6 +9,7 @@ from itertools import islice
 from time import monotonic
 from typing import Any, ContextManager, Iterable, List, Optional, Tuple
 
+from .aat import AATProfile, AATSession, AATWriter
 from .chain import (
     GENESIS,
     ChainProblem,
@@ -92,6 +93,7 @@ class SQLJournal:
     _scope: Tuple[str, str]
     _may_redact: bool
     _signer: Any = None
+    _aat: Optional[AATWriter] = None
     _text_match = "journal_search MATCH ?"
 
     def _transaction(self, *, write: bool = False) -> ContextManager[Any]:
@@ -186,6 +188,8 @@ class SQLJournal:
             content_hash=content_hash(salt, body),
             recorded_at=time_key(datetime.now(timezone.utc)),
         )
+        if self._aat is not None:
+            self._aat.add(connection, row_id, event)
         return self._record({"position": position, "sequence": sequence, "body": body})
 
     def _extend_chain(self, connection, row_id, kind, **fields):
@@ -470,10 +474,41 @@ class SQLJournal:
                 reason=reason,
                 recorded_at=removed_at,
             )
+            if self._aat is not None:
+                self._aat.erase(
+                    connection, row["row_id"], reason=reason, removed_at=removed_at
+                )
             connection.execute(
                 "DELETE FROM journal_content WHERE row_id = ?", (row["row_id"],)
             )
             return True
+
+    def close_aat_session(self, session_id: str) -> bool:
+        """End a session's Agent Audit Trail records, so that a check can tell
+        whether the newest are missing. Later events begin a new chain. Return
+        False if there was nothing to close."""
+        if self._aat is None:
+            return False
+        with self._transaction(write=True) as connection:
+            return self._aat.close(connection, session_id)
+
+    def aat_sessions(self, session_id: Optional[str] = None) -> List[AATSession]:
+        """List the Agent Audit Trail chains, or those of one session."""
+        if self._aat is None:
+            return []
+        with self._transaction() as connection:
+            rows = self._aat.sessions(connection, session_id)
+        return [
+            AATSession(**{**dict(row), "closed": bool(row["closed"])}) for row in rows
+        ]
+
+    def aat_records(self, session: AATSession) -> List[dict]:
+        """Return one chain's records, first to last."""
+        if self._aat is None:
+            return []
+        with self._transaction() as connection:
+            rows = self._aat._rows(connection, session.session_id, session.generation)
+        return [json.loads(row["record"]) for row in rows]
 
 
 class SQLiteEventJournal(SQLJournal):
@@ -487,6 +522,7 @@ class SQLiteEventJournal(SQLJournal):
         agent_id: str,
         may_redact: bool = False,
         signer=None,
+        aat: Optional[AATProfile] = None,
     ):
         self._path = str(path)
         if self._path in ("", ":memory:"):
@@ -494,8 +530,10 @@ class SQLiteEventJournal(SQLJournal):
         self._scope = (_identifier(tenant_id), _identifier(agent_id))
         self._may_redact = may_redact
         self._signer = signer
+        writer = AATWriter(self._scope, aat, signer)
         with self._transaction(write=True) as connection:
-            migrate(connection)
+            if migrate(connection, aat=aat is not None):
+                self._aat = writer
 
     @contextmanager
     def _transaction(self, *, write=False):

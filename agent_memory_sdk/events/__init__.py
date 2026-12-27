@@ -1,5 +1,6 @@
 """Opt-in event journal and historical query API."""
 
+from .aat import AATProfile, AATReport, Principal, export_aat, read_aat, verify_aat
 from .audit import COMMON_MASKS, AuditTrail, Mask, PolicyCheck, Run, ToolCall
 from .chain import ChainProblem, ChainReport, Checkpoint
 from .export import export_journal, verify_export
@@ -14,6 +15,8 @@ from .models import (
 )
 
 __all__ = [
+    "AATProfile",
+    "AATReport",
     "COMMON_MASKS",
     "AuditTrail",
     "ChainProblem",
@@ -27,6 +30,7 @@ __all__ = [
     "HistoricalContext",
     "Mask",
     "PolicyCheck",
+    "Principal",
     "QueryBudgetExceeded",
     "RecordedEvent",
     "Run",
@@ -34,7 +38,10 @@ __all__ = [
     "SigningKey",
     "ToolCall",
     "VerifyKey",
+    "export_aat",
     "export_journal",
+    "read_aat",
+    "verify_aat",
     "verify_export",
 ]
 

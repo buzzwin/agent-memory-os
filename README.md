@@ -2,6 +2,37 @@
 
 Agent Memory OS is an open-source memory layer for AI agents — providing persistent, semantic + episodic memory that spans time, tools, and multi-agent systems.
 
+## Audit trail: why did my agent do that?
+
+Record what an agent was given, what it did and who reviewed it, in your own
+SQLite or PostgreSQL database. A check shows whether anyone changed the records
+later, and which one.
+
+Try it without an API key. In the demo, a scripted support agent refunds an order
+that is 95 days old when the limit is 30, and then someone edits the record:
+
+```sh
+git clone https://github.com/buzzwin/agent-memory-os
+cd agent-memory-os
+python -m pip install '.[audit]'
+python -m examples.audit_trail_demo demo
+```
+
+```text
+SIGNED: 9 entries
+...
+Someone edits the file to hide the late refund:
+BROKEN: 9 entries
+  Entry 6: The event was changed after it was written.
+```
+
+Open `demo/report.html` and `demo/changed.html` to see both reports.
+
+It records OpenAI, OpenAI Agents SDK, Claude Agent SDK, LangChain, LangGraph and
+CrewAI agents. It detects changes and does not prevent them, and it cannot show
+that the agent recorded the truth. The [audit trail guide](https://github.com/buzzwin/agent-memory-os/blob/main/docs/audit-trail.md)
+covers setup, signing and the other limits.
+
 # 🧠 Agent Memory OS
 
 - [What Agent Memory OS does](docs/FEATURES.md) — a plain-language guide to the repo’s features.
@@ -61,7 +92,7 @@ This results in fragile systems and poor user experience.
 - **MemoryEntry** - Data model for individual memories
 - **MemoryType** - Enum for episodic, semantic, and temporal memory types
 - **SQLiteStore** - Persistent storage backend with full CRUD operations
-- **AuditTrail** - Records agent activity in a signed event journal that shows later changes, and links each step to its LangSmith trace. See the [audit trail guide](https://github.com/buzzwin/agent-memory-os/blob/main/docs/audit-trail.md)
+- **AuditTrail** - Records agent activity in a signed event journal that shows later changes, and links each step to its LangSmith trace. See the [audit trail guide](https://github.com/buzzwin/agent-memory-os/blob/main/docs/audit-trail.md). It can also keep [records in an IETF draft format](https://github.com/buzzwin/agent-memory-os/blob/main/docs/agent-audit-trail-draft.md) (experimental)
 - **Basic embedding generation** - Hash-based embeddings for demo purposes
 
 #### Memory Operations

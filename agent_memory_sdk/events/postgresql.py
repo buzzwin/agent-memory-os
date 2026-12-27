@@ -3,6 +3,7 @@
 from contextlib import closing, contextmanager
 import json
 
+from .aat import AAT_SCHEMA, AATWriter
 from .chain import CHAIN_SCHEMA
 from .journal import QueryBudgetExceeded, SQLJournal, _identifier
 from .migrations import INITIAL_SCHEMA, PROJECTION_SCHEMA
@@ -57,6 +58,23 @@ def _chain_sql():
              FOR EACH ROW EXECUTE FUNCTION journal_check_redaction()"""
 
 
+def _aat_sql():
+    for statement in AAT_SCHEMA:
+        yield statement.replace("INTEGER", "BIGINT")
+    yield """CREATE FUNCTION journal_check_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM journal_redactions WHERE row_id = OLD.row_id) THEN
+                RAISE EXCEPTION 'audit records are immutable';
+            END IF;
+            RETURN NEW;
+        END
+    $$"""
+    yield """CREATE TRIGGER governed_update BEFORE UPDATE ON journal_aat
+             FOR EACH ROW EXECUTE FUNCTION journal_check_tombstone()"""
+    yield """CREATE TRIGGER immutable BEFORE DELETE ON journal_aat
+             FOR EACH ROW EXECUTE FUNCTION journal_immutable()"""
+
+
 class _Connection:
     def __init__(self, cursor):
         self.cursor = cursor
@@ -79,6 +97,7 @@ class PostgreSQLEventJournal(SQLJournal):
         agent_id: str,
         may_redact: bool = False,
         signer=None,
+        aat=None,
     ):
         import psycopg2
 
@@ -87,6 +106,7 @@ class PostgreSQLEventJournal(SQLJournal):
         self._scope = (_identifier(tenant_id), _identifier(agent_id))
         self._may_redact = may_redact
         self._signer = signer
+        writer = AATWriter(self._scope, aat, signer)
         with self._transaction(write=True, migrate=True) as connection:
             connection.execute("SELECT pg_advisory_xact_lock(1095585619)")
             connection.execute("CREATE SCHEMA IF NOT EXISTS agent_memory_journal")
@@ -104,8 +124,16 @@ class PostgreSQLEventJournal(SQLJournal):
                 for statement in _chain_sql():
                     connection.execute(statement)
                 connection.execute("UPDATE journal_migration SET version = 2")
-            elif row["version"] != 2:
+                row = {"version": 2}
+            if row["version"] == 2 and aat is not None:
+                for statement in _aat_sql():
+                    connection.execute(statement)
+                connection.execute("UPDATE journal_migration SET version = 3")
+                row = {"version": 3}
+            if row["version"] not in (2, 3):
                 raise ValueError("unsupported PostgreSQL journal schema")
+            if row["version"] == 3:
+                self._aat = writer
 
     @contextmanager
     def _transaction(self, *, write=False, migrate=False):

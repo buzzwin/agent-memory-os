@@ -2,10 +2,14 @@
 
 import sqlite3
 
+from .aat import AAT_SCHEMA, SQLITE_AAT_TRIGGERS
 from .chain import CHAIN_SCHEMA, SQLITE_CHAIN_TRIGGERS
 
 APPLICATION_ID = 0x414D4F53
 SCHEMA_VERSION = 3
+# Used only once Agent Audit Trail records are turned on. Versions that cannot
+# write those records then refuse the file, so none can go missing.
+AAT_SCHEMA_VERSION = 4
 
 INITIAL_SCHEMA = (
     """CREATE TABLE journal_events (
@@ -86,11 +90,12 @@ PROJECTION_SCHEMA = (
 )
 
 
-def migrate(connection):
+def migrate(connection, *, aat=False) -> bool:
+    """Bring the file up to date. Return whether it holds Agent Audit Trail records."""
     application_id = connection.execute("PRAGMA application_id").fetchone()[0]
     version = connection.execute("PRAGMA user_version").fetchone()[0]
-    if application_id == APPLICATION_ID and version == SCHEMA_VERSION:
-        return
+    if application_id == APPLICATION_ID and version == AAT_SCHEMA_VERSION:
+        return True
     if application_id == 0 and version == 0:
         existing = connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
         if existing:
@@ -108,7 +113,7 @@ def migrate(connection):
             raise
         connection.execute(f"PRAGMA application_id = {APPLICATION_ID}")
         version = 1
-    elif application_id != APPLICATION_ID or version not in (1, 2):
+    elif application_id != APPLICATION_ID or version not in (1, 2, 3):
         raise ValueError(
             "expected an empty SQLite file or a supported journal database"
         )
@@ -116,6 +121,12 @@ def migrate(connection):
     if version == 1:
         for statement in PROJECTION_SCHEMA:
             connection.execute(statement)
-    for statement in (*CHAIN_SCHEMA, *SQLITE_CHAIN_TRIGGERS):
-        connection.execute(statement)
-    connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    if version < SCHEMA_VERSION:
+        for statement in (*CHAIN_SCHEMA, *SQLITE_CHAIN_TRIGGERS):
+            connection.execute(statement)
+        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    if aat:
+        for statement in (*AAT_SCHEMA, *SQLITE_AAT_TRIGGERS):
+            connection.execute(statement)
+        connection.execute(f"PRAGMA user_version = {AAT_SCHEMA_VERSION}")
+    return aat

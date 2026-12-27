@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 
+from .aat import export_aat, read_aat, verify_aat
 from .chain import Checkpoint, verify_records
 from .export import export_journal, read_export, write_private
 from .report import render_report
@@ -28,22 +29,25 @@ def _keygen(args):
     return 0
 
 
-def _export(args):
+def _open(args):
     scope = {"tenant_id": args.tenant, "agent_id": args.agent}
     if args.journal:
         from .journal import SQLiteEventJournal
 
         if not Path(args.journal).is_file():
             raise FileNotFoundError(f"there is no journal at {args.journal}")
-        journal = SQLiteEventJournal(args.journal, **scope)
+        return SQLiteEventJournal(args.journal, **scope)
     else:
         dsn = os.environ.get(DSN_VARIABLE)
         if not dsn:
             raise ValueError(f"pass --journal, or set {DSN_VARIABLE} for PostgreSQL")
         from .postgresql import PostgreSQLEventJournal
 
-        journal = PostgreSQLEventJournal(dsn, **scope)
-    count = export_journal(journal, args.output)
+        return PostgreSQLEventJournal(dsn, **scope)
+
+
+def _export(args):
+    count = export_journal(_open(args), args.output)
     print(f"Wrote {count} entries to {args.output}")
     if not count:
         print("Check --tenant and --agent if you expected some.")
@@ -84,6 +88,47 @@ def _verify(args):
     return 0 if report.intact else 1
 
 
+def _aat_export(args):
+    paths = export_aat(_open(args), args.output, session_id=args.session)
+    for path in paths:
+        print(path)
+    print(f"Wrote {len(paths)} sessions to {args.output}")
+    if not paths:
+        print("Check the scope, and that the journal was opened with aat=.")
+    return 0
+
+
+def _aat_verify(args):
+    keys = None
+    if args.trusted_key:
+        from .signing import load_verify_key
+
+        keys = [load_verify_key(path) for path in args.trusted_key]
+    checkpoint = Checkpoint.parse(args.checkpoint) if args.checkpoint else None
+    if checkpoint and len(args.files) > 1:
+        raise ValueError("a checkpoint belongs to one session, so pass one file")
+    results = {}
+    for path in args.files:
+        report = verify_aat(read_aat(path), trusted_keys=keys, checkpoint=checkpoint)
+        results[path] = report
+        print(f"{report.verdict.upper()}: {report.records} records in {path}")
+        for label, items in (("", report.problems), ("Note: ", report.warnings)):
+            for item in items[:20]:
+                print(f"  {label}Record {item.number}: {item.message}")
+            if len(items) > 20:
+                print(f"  and {len(items) - 20} more")
+        if report.intact:
+            if not report.complete:
+                print("  The session was not closed, so newer records may be missing.")
+            if not report.signatures_checked:
+                print("  Signatures were not checked. Pass --trusted-key to do so.")
+            print(f"  Checkpoint: {report.head}")
+    if args.json:
+        found = {path: report.as_dict() for path, report in results.items()}
+        write_private(args.json, json.dumps(found, indent=2) + "\n")
+    return 0 if all(report.intact for report in results.values()) else 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="agent-memory-audit", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -108,6 +153,27 @@ def main(argv=None):
     verify.add_argument("--html", help="write a readable report")
     verify.add_argument("--json", help="write a machine-readable report")
     verify.set_defaults(run=_verify)
+
+    aat_export = commands.add_parser(
+        "aat-export", help="save Agent Audit Trail records, one file per session"
+    )
+    aat_export.add_argument("--journal", help="path of a SQLite journal")
+    aat_export.add_argument("--tenant", required=True)
+    aat_export.add_argument("--agent", required=True)
+    aat_export.add_argument("--session", help="only this session")
+    aat_export.add_argument("-o", "--output", required=True, help="a folder")
+    aat_export.set_defaults(run=_aat_export)
+
+    aat_verify = commands.add_parser(
+        "aat-verify", help="check Agent Audit Trail files from any software"
+    )
+    aat_verify.add_argument("files", nargs="+")
+    aat_verify.add_argument(
+        "--trusted-key", action="append", help="a public key file; repeat if several"
+    )
+    aat_verify.add_argument("--checkpoint", help="an earlier checkpoint you kept")
+    aat_verify.add_argument("--json", help="write a machine-readable report")
+    aat_verify.set_defaults(run=_aat_verify)
 
     args = parser.parse_args(argv)
     try:
